@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<!--
+  HOW TO EDIT THIS FILE
+  1. SITE SETTINGS ... site name and extra students
+  2. STUDENT LIST .... protected class list (do not edit by hand)
+  3. EXAMS ........... separate files on the site named  ex-Course name.html  (see files.json)
+  4. EXAM RESULTS .... one <script> block per result sheet. Each student opens it with their own ID
+                       (Menu > Exam results). Make blocks with make_result.py.
+  4b. NOTES .......... separate files on the site named  nt-Course name.html  (see files.json)
+  FILE LIST .......... files.json lists the ex- and nt- files. Run update_files.py after adding or removing a file.
+  5. APP CODE ........ the website itself. No need to edit it to add exams.
+
+  Question types (inside "questions"):
+    One answer    {s:"A", q:"...", o:["w","x","y","z"], a:2, e:"explanation"}      a = 0 for A, 1 for B ...
+    Many answers  {s:"A", q:"...", o:["w","x","y"], a:[0,2], e:"..."}
+    True / False  {s:"A", q:"...", a:true}
+    Short answer  {s:"B", type:"short", q:"...", a:["accepted answer","another spelling"]}
+    Matching      {s:"C", q:"Match each item.", pairs:[["left 1","right 1"],["left 2","right 2"]], extra:["wrong choice"]}
+    Written       {s:"D", type:"essay", q:"..."}                                   not auto-graded
+  Optional on any question:  marks:2   img:"data:image/png;base64,..."
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>PC-I Exam Portal</title>
+<style>
+:root{--bg:#fff;--soft:#f8f9fa;--card:#fff;--ink:#1d2125;--mut:#5f6b76;--line:#dee2e6;--pri:#0f6cbf;--pri-ink:#fff;--pri-soft:#e3f0fb;--qbg:#e7f3f8;--btn:#ced4da;--btn-ink:#1d2125;--ok:#1a7a44;--ok-soft:#dcf1e4;--bad:#b42335;--bad-soft:#fbe3e6;--fl:#c45a00;--fl-soft:#fff0e0;--foot:#343a40;--foot-ink:#e9ecef;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121518;--soft:#1a1e22;--card:#181c20;--ink:#e9ecef;--mut:#a3adb8;--line:#30363d;--pri:#6bb2f2;--pri-ink:#0b1620;--pri-soft:#17314a;--qbg:#14283a;--btn:#3a424a;--btn-ink:#f1f3f5;--ok:#5fd093;--ok-soft:#143524;--bad:#ff8a97;--bad-soft:#3d1a20;--fl:#ffab57;--fl-soft:#3a2712;--foot:#0b0d0f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121518;--soft:#1a1e22;--card:#181c20;--ink:#e9ecef;--mut:#a3adb8;--line:#30363d;--pri:#6bb2f2;--pri-ink:#0b1620;--pri-soft:#17314a;--qbg:#14283a;--btn:#3a424a;--btn-ink:#f1f3f5;--ok:#5fd093;--ok-soft:#143524;--bad:#ff8a97;--bad-soft:#3d1a20;--fl:#ffab57;--fl-soft:#3a2712;--foot:#0b0d0f;color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:150px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Roboto,system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+a{color:var(--pri);text-decoration:none}a:hover{text-decoration:underline}
+#rpage .result{border:1px solid var(--line);border-left:5px solid var(--pri);border-radius:6px;padding:12px 14px;margin-bottom:10px;background:var(--soft)}
+#rpage small{display:block;color:var(--mut)}#rpage .of{font-size:1rem;font-weight:400;color:var(--mut)}
+[data-go]{cursor:pointer;-webkit-touch-callout:none;-webkit-user-drag:none;-webkit-tap-highlight-color:transparent}
+.course[data-go]{-webkit-user-select:none;user-select:none}
+.course[data-go]:hover .t{text-decoration:underline}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+[hidden]{display:none!important}
+h1{font-size:1.45rem;line-height:1.25;margin:0}h2{font-size:1.25rem;font-weight:500;margin:0 0 10px}h3{font-size:1.05rem;margin:0}
+.btn{display:inline-block;background:var(--btn);color:var(--btn-ink);border:1px solid transparent;border-radius:6px;padding:9px 16px;line-height:1.3}
+.btn:hover{filter:brightness(.95);text-decoration:none}
+.btn.pri{background:var(--pri);color:var(--pri-ink)}
+.btn.line{background:transparent;border-color:var(--pri);color:var(--pri)}
+.btn.warn{background:var(--fl);color:var(--bg)}
+.btn:disabled{opacity:.5;cursor:default}
+
+#top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--card);min-height:56px;position:relative;z-index:30}
+.brand{display:flex;align-items:center;gap:9px;font-weight:600;color:var(--ink);white-space:nowrap}
+.mark{width:30px;height:30px;border-radius:8px;background:var(--pri);color:var(--pri-ink);display:grid;place-items:center;font-weight:700;font-size:15px}
+.user{display:flex;align-items:center;gap:10px;background:none;border:0;padding:2px;min-width:0}
+.user .nm{color:var(--mut);font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ava{width:40px;height:40px;border-radius:50%;background:var(--soft);border:1px solid var(--line);display:grid;place-items:center;flex:none}
+.menu{position:absolute;right:12px;top:52px;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0003;min-width:230px;padding:6px 0}
+.menu a,.menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:9px 16px;color:var(--ink)}
+.menu a:hover,.menu button:hover{background:var(--pri-soft);text-decoration:none}
+.menu .who{padding:6px 16px 10px;border-bottom:1px solid var(--line);margin-bottom:4px;font-size:.88rem;color:var(--mut)}
+
+.wrap{width:100%;max-width:1120px;margin:0 auto;padding:14px;flex:1}
+.box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:14px}
+.soft{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:16px}
+.crumbs{margin-top:8px;font-size:.88rem;display:flex;flex-wrap:wrap;gap:4px 8px;color:var(--mut)}
+.crumbs span+span::before,.crumbs a+a::before,.crumbs a+span::before{content:"/";margin-right:8px;color:var(--mut)}
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:14px;align-items:start}
+.side{font-size:.9rem}
+.side summary{font-size:1.05rem;color:var(--mut);cursor:pointer}
+.side ul{list-style:none;margin:8px 0 0;padding:0}
+.side ul ul{margin:0;padding-left:16px}
+.side li{padding:4px 0}
+.side .on{font-weight:700}
+main{min-width:0}
+.notice{border:1px solid var(--fl);background:var(--fl-soft);border-radius:6px;padding:10px 14px;margin-bottom:14px}
+
+.tools{display:flex;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px}
+.ctl{background:var(--card);border:1px solid #8f959e;border-radius:6px;padding:7px 10px;min-width:0;max-width:100%}
+.tools input{flex:1 1 180px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.cards.list{grid-template-columns:1fr}
+.course{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden;color:var(--ink)}
+.course:hover{text-decoration:none;border-color:var(--pri)}
+.art{height:104px;background-color:hsl(var(--h) 62% 56%);background-image:linear-gradient(135deg,#fff2 25%,transparent 25% 50%,#0001 50% 75%,transparent 75%),linear-gradient(45deg,#fff1 25%,transparent 25% 50%,#fff2 50% 75%,transparent 75%);background-size:56px 56px,84px 84px}
+.course .body{padding:12px 14px;flex:1}
+.course .t{color:var(--pri);display:block;font-weight:500}
+.course small{color:var(--mut);display:block}
+.course .prog{padding:0 14px 12px;font-size:.85rem;color:var(--mut)}
+.meter{height:5px;background:var(--line);border-radius:3px;margin-top:5px;overflow:hidden}.meter i{display:block;height:100%;background:var(--pri)}
+.cards.list .course{flex-direction:row;flex-wrap:wrap}.cards.list .art{width:90px;height:auto;min-height:90px}.cards.list .body{min-width:180px}.cards.list .prog{align-self:center;width:180px;padding-top:12px}
+
+.facts{margin:0 0 4px}.facts b{font-weight:600}
+.opts{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin:14px 0}
+.opts label{display:grid;gap:4px;font-size:.9rem;color:var(--mut)}.opts .ctl{color:var(--ink)}
+.center{text-align:center}
+.nframe{display:block;width:100%;height:calc(100vh - 250px);height:calc(100dvh - 250px);min-height:480px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.nbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.actions.center{justify-content:center}
+.attempts{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.att{border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.att h3{padding:10px 14px;background:var(--soft);font-weight:500}
+table{border-collapse:collapse;width:100%}
+.att th,.att td{border-top:1px solid var(--line);padding:5px 10px;font-size:.9rem;text-align:left;vertical-align:top}
+.att th{background:var(--soft);text-align:right;width:40%;font-weight:600}
+.att .foot{padding:9px 14px;border-top:1px solid var(--line)}
+.scores th,.scores td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;font-variant-numeric:tabular-nums}.scores td+td{white-space:nowrap}
+.big{font-size:2.4rem;font-weight:700;color:var(--pri);line-height:1.2;font-variant-numeric:tabular-nums}
+
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-bottom:12px;box-shadow:0 2px 6px #0000001a}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.bar .btn{padding:6px 11px;font-size:.92rem}
+.timer{font-weight:700;font-variant-numeric:tabular-nums;font-size:1.1rem;min-width:80px}.timer.low{color:var(--bad)}
+.count{color:var(--mut);font-size:.9rem}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{border:1px solid var(--line);background:transparent;border-radius:16px;padding:3px 12px;font-size:.88rem}
+.chip.on{background:var(--pri);color:var(--pri-ink);border-color:var(--pri)}
+.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px;margin-top:10px;max-height:38vh;overflow:auto;padding:4px}
+.pb{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:6px 0;font-size:.85rem;position:relative;overflow:hidden}
+.pb.an{background:var(--pri);color:var(--pri-ink);border-color:var(--pri)}
+.pb.ok{background:var(--ok);color:var(--bg);border-color:var(--ok)}.pb.bad{background:var(--bad);color:var(--bg);border-color:var(--bad)}
+.pb.fl{box-shadow:0 0 0 3px var(--fl)}
+.pb.cur{outline:2px solid var(--ink);outline-offset:-4px}
+
+.sec{margin:22px 0 4px;color:var(--pri);font-size:1.1rem;font-weight:600}
+.que{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:start;margin:14px 0}
+.info{background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:10px 12px;font-size:.88rem}
+.info h3{font-weight:400;color:var(--mut);font-size:.95rem}.info h3 b{font-size:1.35rem;color:var(--ink)}
+.info div{margin-top:6px}
+.flag{display:inline-flex;align-items:center;gap:5px;margin-top:8px;background:none;border:1px solid transparent;border-radius:4px;padding:3px 4px;color:var(--pri)}
+.flag svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2}
+.que.fl .flag{color:var(--fl);border-color:var(--fl);background:var(--fl-soft)}.que.fl .flag svg{fill:currentColor}
+.que.fl .info{border-left:4px solid var(--fl)}
+.form{background:var(--qbg);border-radius:6px;padding:18px 20px;min-width:0;overflow-wrap:anywhere}
+.qtext{margin:0 0 12px}
+.qimg{display:block;max-width:100%;height:auto;margin:0 0 12px;border-radius:4px}
+.o{display:flex;gap:10px;align-items:flex-start;border:1px solid transparent;border-radius:6px;padding:8px 10px;margin:4px 0;cursor:pointer}
+.o:hover{border-color:var(--line)}
+.o input{width:20px;height:20px;margin:2px 0 0;flex:none;accent-color:var(--pri)}
+.o.sel{background:var(--pri-soft);border-color:var(--pri)}
+.o.ok{background:var(--ok-soft);border-color:var(--ok)}.o.bad{background:var(--bad-soft);border-color:var(--bad)}
+.locked .o{cursor:default}
+.tag{margin-left:auto;font-size:.8rem;white-space:nowrap;color:var(--mut);padding-left:6px}
+.text{width:100%;background:var(--card);border:1px solid #8f959e;border-radius:6px;padding:9px 10px}
+.text.ok{border:2px solid var(--ok)}.text.bad{border:2px solid var(--bad)}
+.match{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;margin:8px 0;padding:6px;border-radius:6px;border:1px solid transparent}
+.match.ok{border-color:var(--ok);background:var(--ok-soft)}.match.bad{border-color:var(--bad);background:var(--bad-soft)}
+.match small{grid-column:1/-1}
+.check{margin-top:10px}
+.feed{margin-top:12px;background:var(--fl-soft);border-radius:6px;padding:10px 12px;font-size:.93rem}
+.pager{display:flex;justify-content:space-between;gap:10px;margin:16px 0}
+.msg{border:2px solid var(--fl);border-radius:8px;padding:12px 14px;margin-bottom:12px;background:var(--card)}
+
+.login{max-width:420px;margin:5vh auto 0;position:relative;z-index:1}
+.loginbg{position:fixed;inset:0;z-index:0;overflow:hidden;background:#0b3a5b}
+.loginbg i{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;animation:lbg 28s infinite}
+.loginbg i:nth-child(1){background-image:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20800%20600%22%20preserveAspectRatio=%22xMidYMid%20slice%22%3E%3Cdefs%3E%3ClinearGradient%20id=%27a%27%20x1=%270%27%20y1=%270%27%20x2=%270%27%20y2=%271%27%3E%3Cstop%20offset=%270%27%20stop-color=%27%234aa3e0%27/%3E%3Cstop%20offset=%271%27%20stop-color=%27%23d4efff%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width=%27800%27%20height=%27600%27%20fill=%27url%28%23a%29%27/%3E%3Ccircle%20cx=%27640%27%20cy=%27110%27%20r=%2748%27%20fill=%27%23fff7c2%27%20opacity=%27.9%27/%3E%3Cellipse%20cx=%27160%27%20cy=%27120%27%20rx=%2780%27%20ry=%2722%27%20fill=%27%23fff%27%20opacity=%27.8%27/%3E%3Cellipse%20cx=%27260%27%20cy=%27150%27%20rx=%2760%27%20ry=%2716%27%20fill=%27%23fff%27%20opacity=%27.7%27/%3E%3Crect%20y=%27470%27%20width=%27800%27%20height=%27130%27%20fill=%27%235fae7a%27/%3E%3Crect%20y=%27500%27%20width=%27800%27%20height=%27100%27%20fill=%27%236b7a86%27/%3E%3Crect%20x=%2790%27%20y=%27230%27%20width=%27620%27%20height=%27250%27%20fill=%27%23f4f8fb%27/%3E%3Crect%20x=%27310%27%20y=%27150%27%20width=%27180%27%20height=%27330%27%20fill=%27%23e6f0f7%27/%3E%3Crect%20x=%27120%27%20y=%27255%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27172%27%20y=%27255%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27224%27%20y=%27255%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27120%27%20y=%27301%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27172%27%20y=%27301%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27224%27%20y=%27301%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27120%27%20y=%27347%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27172%27%20y=%27347%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27224%27%20y=%27347%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27120%27%20y=%27393%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27172%27%20y=%27393%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27224%27%20y=%27393%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27520%27%20y=%27255%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27572%27%20y=%27255%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27624%27%20y=%27255%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27520%27%20y=%27301%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27572%27%20y=%27301%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27624%27%20y=%27301%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27520%27%20y=%27347%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27572%27%20y=%27347%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27624%27%20y=%27347%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27520%27%20y=%27393%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27572%27%20y=%27393%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27624%27%20y=%27393%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27336%27%20y=%27260%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27388%27%20y=%27260%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27440%27%20y=%27260%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27336%27%20y=%27306%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27388%27%20y=%27306%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27440%27%20y=%27306%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27336%27%20y=%27352%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27388%27%20y=%27352%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27440%27%20y=%27352%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27336%27%20y=%27398%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27388%27%20y=%27398%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27440%27%20y=%27398%27%20width=%2726%27%20height=%2726%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%27370%27%20y=%27400%27%20width=%2760%27%20height=%2780%27%20rx=%274%27%20fill=%27%233a7fb8%27/%3E%3Crect%20x=%27370%27%20y=%27170%27%20width=%2760%27%20height=%2760%27%20rx=%278%27%20fill=%27%23e53946%27/%3E%3Crect%20x=%27392%27%20y=%27180%27%20width=%2716%27%20height=%2740%27%20fill=%27%23fff%27/%3E%3Crect%20x=%27380%27%20y=%27192%27%20width=%2740%27%20height=%2716%27%20fill=%27%23fff%27/%3E%3Crect%20x=%2790%27%20y=%27226%27%20width=%27620%27%20height=%2710%27%20fill=%27%233a7fb8%27/%3E%3Crect%20x=%2780%27%20y=%27520%27%20width=%27140%27%20height=%2746%27%20rx=%278%27%20fill=%27%23fff%27/%3E%3Crect%20x=%27170%27%20y=%27528%27%20width=%2740%27%20height=%2720%27%20rx=%273%27%20fill=%27%23bfe3f7%27/%3E%3Crect%20x=%2780%27%20y=%27538%27%20width=%27140%27%20height=%278%27%20fill=%27%23e53946%27/%3E%3Ccircle%20cx=%27110%27%20cy=%27570%27%20r=%2712%27%20fill=%27%23333%27/%3E%3Ccircle%20cx=%27190%27%20cy=%27570%27%20r=%2712%27%20fill=%27%23333%27/%3E%3C/svg%3E");animation-delay:0s}
+.loginbg i:nth-child(2){background-image:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20800%20600%22%20preserveAspectRatio=%22xMidYMid%20slice%22%3E%3Cdefs%3E%3ClinearGradient%20id=%27b%27%20x1=%270%27%20y1=%270%27%20x2=%271%27%20y2=%271%27%3E%3Cstop%20offset=%270%27%20stop-color=%27%230f8b8d%27/%3E%3Cstop%20offset=%271%27%20stop-color=%27%23143d59%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width=%27800%27%20height=%27600%27%20fill=%27url%28%23b%29%27/%3E%3Cg%20fill=%27%23fff%27%20opacity=%27.12%27%3E%3Crect%20x=%2760%27%20y=%2780%27%20width=%2730%27%20height=%2790%27/%3E%3Crect%20x=%2730%27%20y=%27110%27%20width=%2790%27%20height=%2730%27/%3E%3Crect%20x=%27650%27%20y=%27380%27%20width=%2724%27%20height=%2770%27/%3E%3Crect%20x=%27627%27%20y=%27403%27%20width=%2770%27%20height=%2724%27/%3E%3C/g%3E%3Cpath%20d=%27M250%20600%20L270%20360%20Q400%20310%20530%20360%20L550%20600Z%27%20fill=%27%23f7fbff%27/%3E%3Cpath%20d=%27M400%20345%20L360%20600%20L440%20600Z%27%20fill=%27%235fc3e4%27/%3E%3Cpath%20d=%27M330%20345%20L400%20470%20L470%20345%20Q400%20330%20330%20345Z%27%20fill=%27%23dff1fa%27/%3E%3Crect%20x=%27372%27%20y=%27290%27%20width=%2756%27%20height=%2760%27%20rx=%2720%27%20fill=%27%23e8b48f%27/%3E%3Ccircle%20cx=%27400%27%20cy=%27235%27%20r=%2762%27%20fill=%27%23f0c3a0%27/%3E%3Cpath%20d=%27M338%20230%20Q340%20160%20405%20165%20Q465%20165%20462%20232%20Q440%20195%20400%20198%20Q360%20198%20338%20230Z%27%20fill=%27%233b2a20%27/%3E%3Ccircle%20cx=%27378%27%20cy=%27240%27%20r=%276%27%20fill=%27%233b2a20%27/%3E%3Ccircle%20cx=%27422%27%20cy=%27240%27%20r=%276%27%20fill=%27%233b2a20%27/%3E%3Cpath%20d=%27M382%20268%20Q400%20282%20418%20268%27%20stroke=%27%23a8573f%27%20stroke-width=%275%27%20fill=%27none%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M345%20350%20Q330%20470%20400%20500%20Q470%20470%20455%20350%27%20stroke=%27%232b2f36%27%20stroke-width=%279%27%20fill=%27none%27/%3E%3Ccircle%20cx=%27400%27%20cy=%27505%27%20r=%2718%27%20fill=%27%23c7ccd4%27%20stroke=%27%232b2f36%27%20stroke-width=%276%27/%3E%3Crect%20x=%27500%27%20y=%27420%27%20width=%27110%27%20height=%27140%27%20rx=%2710%27%20fill=%27%238b5a2b%27%20transform=%27rotate%2812%20555%20490%29%27/%3E%3Crect%20x=%27512%27%20y=%27436%27%20width=%2786%27%20height=%27112%27%20rx=%274%27%20fill=%27%23fff%27%20transform=%27rotate%2812%20555%20490%29%27/%3E%3C/svg%3E");animation-delay:7s}
+.loginbg i:nth-child(3){background-image:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20800%20600%22%20preserveAspectRatio=%22xMidYMid%20slice%22%3E%3Cdefs%3E%3ClinearGradient%20id=%27c%27%20x1=%270%27%20y1=%270%27%20x2=%271%27%20y2=%271%27%3E%3Cstop%20offset=%270%27%20stop-color=%27%233b1f6b%27/%3E%3Cstop%20offset=%271%27%20stop-color=%27%231b6ca8%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width=%27800%27%20height=%27600%27%20fill=%27url%28%23c%29%27/%3E%3Cg%20fill=%27%23ff8fb1%27%20opacity=%27.35%27%3E%3Ccircle%20cx=%27120%27%20cy=%27140%27%20r=%2746%27/%3E%3Ccircle%20cx=%27700%27%20cy=%2790%27%20r=%2730%27/%3E%3Ccircle%20cx=%27660%27%20cy=%27480%27%20r=%2760%27/%3E%3Ccircle%20cx=%2780%27%20cy=%27470%27%20r=%2734%27/%3E%3C/g%3E%3Cg%20fill=%27%237ef0c9%27%20opacity=%27.35%27%3E%3Ccircle%20cx=%27230%27%20cy=%2780%27%20r=%2722%27/%3E%3Ccircle%20cx=%27590%27%20cy=%27200%27%20r=%2740%27/%3E%3Ccircle%20cx=%27180%27%20cy=%27330%27%20r=%2726%27/%3E%3C/g%3E%3Crect%20x=%27200%27%20y=%27520%27%20width=%27400%27%20height=%2724%27%20rx=%278%27%20fill=%27%23cfd8e3%27/%3E%3Crect%20x=%27330%27%20y=%27480%27%20width=%27160%27%20height=%2740%27%20rx=%276%27%20fill=%27%239fb0c4%27/%3E%3Cpath%20d=%27M470%20500%20Q620%20480%20590%20330%20Q570%20230%20470%20220%27%20stroke=%27%23e8eef5%27%20stroke-width=%2738%27%20fill=%27none%27%20stroke-linecap=%27round%27/%3E%3Crect%20x=%27340%27%20y=%27170%27%20width=%2760%27%20height=%27210%27%20rx=%2710%27%20fill=%27%23f1f5f9%27%20transform=%27rotate%28-24%20370%20275%29%27/%3E%3Crect%20x=%27312%27%20y=%27360%27%20width=%27120%27%20height=%2716%27%20rx=%274%27%20fill=%27%239fb0c4%27/%3E%3Crect%20x=%27352%27%20y=%27385%27%20width=%2736%27%20height=%2760%27%20rx=%274%27%20fill=%27%237d90a6%27%20transform=%27rotate%28-24%20370%20415%29%27/%3E%3Ccircle%20cx=%27300%27%20cy=%27178%27%20r=%2714%27%20fill=%27%232b2f36%27/%3E%3C/svg%3E");animation-delay:14s}
+.loginbg i:nth-child(4){background-image:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20800%20600%22%20preserveAspectRatio=%22xMidYMid%20slice%22%3E%3Cdefs%3E%3ClinearGradient%20id=%27d%27%20x1=%270%27%20y1=%270%27%20x2=%270%27%20y2=%271%27%3E%3Cstop%20offset=%270%27%20stop-color=%27%230b2a4a%27/%3E%3Cstop%20offset=%271%27%20stop-color=%27%231d5d8a%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width=%27800%27%20height=%27600%27%20fill=%27url%28%23d%29%27/%3E%3Cg%20stroke=%27%23fff%27%20stroke-opacity=%27.07%27%20stroke-width=%272%27%3E%3Cpath%20d=%27M0%2040H800%27/%3E%3Cpath%20d=%27M0%2080H800%27/%3E%3Cpath%20d=%27M0%20120H800%27/%3E%3Cpath%20d=%27M0%20160H800%27/%3E%3Cpath%20d=%27M0%20200H800%27/%3E%3Cpath%20d=%27M0%20240H800%27/%3E%3Cpath%20d=%27M0%20280H800%27/%3E%3Cpath%20d=%27M0%20320H800%27/%3E%3Cpath%20d=%27M0%20360H800%27/%3E%3Cpath%20d=%27M0%20400H800%27/%3E%3Cpath%20d=%27M0%20440H800%27/%3E%3Cpath%20d=%27M0%20480H800%27/%3E%3Cpath%20d=%27M0%20520H800%27/%3E%3Cpath%20d=%27M0%20560H800%27/%3E%3Cpath%20d=%27M40%200V600%27/%3E%3Cpath%20d=%27M80%200V600%27/%3E%3Cpath%20d=%27M120%200V600%27/%3E%3Cpath%20d=%27M160%200V600%27/%3E%3Cpath%20d=%27M200%200V600%27/%3E%3Cpath%20d=%27M240%200V600%27/%3E%3Cpath%20d=%27M280%200V600%27/%3E%3Cpath%20d=%27M320%200V600%27/%3E%3Cpath%20d=%27M360%200V600%27/%3E%3Cpath%20d=%27M400%200V600%27/%3E%3Cpath%20d=%27M440%200V600%27/%3E%3Cpath%20d=%27M480%200V600%27/%3E%3Cpath%20d=%27M520%200V600%27/%3E%3Cpath%20d=%27M560%200V600%27/%3E%3Cpath%20d=%27M600%200V600%27/%3E%3Cpath%20d=%27M640%200V600%27/%3E%3Cpath%20d=%27M680%200V600%27/%3E%3Cpath%20d=%27M720%200V600%27/%3E%3Cpath%20d=%27M760%200V600%27/%3E%3C/g%3E%3Cpath%20d=%27M0%20300%20H220%20L260%20300%20L290%20220%20L330%20400%20L365%20260%20L390%20300%20H520%20L550%20300%20L580%20160%20L625%20440%20L660%20300%20H800%27%20stroke=%27%2337e6b4%27%20stroke-width=%278%27%20fill=%27none%27%20stroke-linejoin=%27round%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M240%20470%20Q240%20580%20340%20580%20Q440%20580%20440%20470%27%20stroke=%27%23e6eef5%27%20stroke-width=%2712%27%20fill=%27none%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M440%20470%20Q500%20470%20520%20520%27%20stroke=%27%23e6eef5%27%20stroke-width=%2712%27%20fill=%27none%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%27535%27%20cy=%27540%27%20r=%2728%27%20fill=%27%23c7ccd4%27%20stroke=%27%23e6eef5%27%20stroke-width=%278%27/%3E%3Cpath%20d=%27M240%20470%20V430%20M440%20470%20V430%27%20stroke=%27%23e6eef5%27%20stroke-width=%2712%27%20stroke-linecap=%27round%27/%3E%3Cg%20fill=%27%23e53946%27%3E%3Crect%20x=%27680%27%20y=%2760%27%20width=%2724%27%20height=%2780%27%20rx=%274%27/%3E%3Crect%20x=%27652%27%20y=%2788%27%20width=%2780%27%20height=%2724%27%20rx=%274%27/%3E%3C/g%3E%3C/svg%3E");animation-delay:21s}
+@keyframes lbg{0%{opacity:0;transform:scale(1)}5%,25%{opacity:1}30%{opacity:0;transform:scale(1.07)}100%{opacity:0;transform:scale(1.07)}}
+@media (prefers-reduced-motion:reduce){.loginbg i{animation:none}.loginbg i:first-child{opacity:1}}
+#foot{position:relative;z-index:1}
+body.onlogin #foot{color:#fff;text-shadow:0 1px 3px #000a}
+.login .box{background:color-mix(in srgb,var(--card) 80%,transparent);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.login .or{display:flex;align-items:center;gap:10px;margin-top:16px;color:var(--mut);font-size:.85rem}.login .or:before,.login .or:after{content:"";flex:1;height:1px;background:var(--line)}
+.login .or+.btn{margin-top:12px}
+.login .box{padding:24px 22px;box-shadow:0 8px 30px #0000001a}
+.login .mark{width:52px;height:52px;font-size:22px;border-radius:12px;margin:0 auto 12px}
+.login label{display:block;margin-top:14px;font-weight:500;font-size:.93rem}
+.login input{display:block;width:100%;margin-top:5px;padding:11px 12px}
+.login .btn{width:100%;margin-top:18px;padding:11px}
+.err{color:var(--bad);margin:12px 0 0;font-size:.93rem}
+.hint{color:var(--mut);font-size:.85rem;margin:12px 0 0}
+
+footer{background:var(--foot);color:var(--foot-ink);padding:18px 20px calc(18px + env(safe-area-inset-bottom,0px));font-size:.88rem;margin-top:24px}
+footer button{background:none;border:0;padding:0;color:inherit;text-decoration:underline}
+
+@media (max-width:760px){
+ .layout{grid-template-columns:1fr}
+ .side{order:2}
+ .que{grid-template-columns:1fr;gap:10px}
+ .info h3{display:inline-block;margin-right:14px}
+ .info .st,.info .mk{display:inline-block;margin:4px 12px 0 0}
+ .info .flag{display:flex;width:max-content}
+ .user .nm{display:none}
+ .form{padding:14px 12px}
+ .box{padding:14px 12px}
+ .wrap{padding:10px}
+}
+@media (max-width:420px){.match{grid-template-columns:1fr}.bar .btn{padding:6px 9px}}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+@media print{#top,footer,.bar,.side,.pager{display:none!important}}
+</style>
+</head>
+<body>
+<header id="top"></header>
+<div class="wrap" id="main"><noscript>Turn on JavaScript to use this exam site.</noscript></div>
+<footer id="foot"></footer>
+
+<!-- ================= 1. SITE SETTINGS ================= -->
+<script>
+const SITE = {
+  name: "PC-I Exam Portal",
+  mark: "PC",
+  subtitle: "PC-I Medical Students · 2018 E.C. Entry",
+  footer: "Class exam site for PC-I medical students."
+};
+// To add or correct a student, put a line here, for example:
+// { id: "BDU1800000", name: "First Father", section: "A" },
+const EXTRA_STUDENTS = [
+];
+const EXAMS = [];
+function addExam(exam) { EXAMS.push(exam); }
+</script>
+
+<!-- ================= 2. STUDENT LIST (168 students, names and IDs scrambled) ================= -->
+<script>
+const STUDENTS={
+"00e56c094e7c222a74c63b41dc9514d9b740653e0d50b0abc02c33b11cc95d64":"Wj+PQ8HCptGsFPeP6XBSxbK9cg==",
+"052038cd3b62ea0cac1db8a7c23e0a45798166f714f447819bda4ffc4a45f319":"YNnCtq+juPqudPG2gRwV/RcGt5qP",
+"069b0a45c12365766ff158979318e3533fe199db7ac1ba201326de2440aa707c":"0MUQQxsfUgH7+2Gx5DvfXi4U7ODPgQ==",
+"06e65a3500809e0f556ec410156146ebba5a19592004a634b13b99f13e3326e3":"9JdVFU+jr3n6XuBt251srbbyRwTBctR6qDA=",
+"07201fe4056583c759eb7092a9f9a6cc988a2b6586563d324f2f6dd5e35fc05c":"dp+billmvFBq8+5PSV1Yz+R4nS1/",
+"09020c4115f4866bf1e2d2b2741c5db65f30551a1b1af887f9ec2348eaba5bda":"0JbHckb+6wKBTf3OPBuHKehQgNEc",
+"093e41b2a22903acbabaec9496e88a53c74b3d4ad7757175703bf7ca8ca9fa3c":"uwXt2QrEg5hgA1VIuTLgNAaMrOhgDV01",
+"0bcebe66b08c3ec7e96ab1ed50330e20f275ebfe161a6bb26c5f8f9916bd242d":"GaSZAUt5qQNlRSCl+twTB1DfyGkm",
+"0d15e5317916636e85afc14f0fe0acbde3682f025d4f9e5e98c89563c5f62e7f":"1vd6hTjt0BvWNHNA9szu19mPm4Pe9g==",
+"0dd7f42d3a74953f9b7c86e27f9180552fde773767e6749acf2b9097fc7cd496":"EkC6Wdhw0UlthP2QRVliETtVtAqCkOrf8kV+",
+"0ef0a374e8e91579d689ac332f821550f492416e49a4f924e2bd7bce3130776c":"KN/ay1cNAKLdj5jfLmH6j8j5oIcDf5I=",
+"0f520339c44225060567302a20f40cb1d54b707233a956f9955c5c5cf91f511d":"VyxlLBgvRBgfnQy9dRixaUoFdvi30Q==",
+"0f6de80a948070544cb90f0db3994809d9912f506462840add9e28746df6ebfc":"ZzlkxMW64kxQFnUP+spTT8C5e0o=",
+"1179b44641c2e039f616c28c0fd7e315d501d1ae406f3d39ddb8d55ec7f1b87f":"8cpHwnpA0SRk17TVIrga+PIT6QQ=",
+"12223e719d70a6eed28143fb6f67ab4b3c18cf0641ee994b73d87da005591959":"ub5YANz/FnegpscRMBJjbEw+F4QHcQ==",
+"12af764b7a291c5adb0b757d5a0d9d88db635003b7e5a8af0bd73c03e68a3bfe":"boxLS9lMOStg3kQ+KLWMabcj2R43yRY=",
+"136512db651d27b5c98a9af200032d9167bc84d4760c1f97a4efbf2d3e1e0308":"q7NuSy2YCmXClq9HXA178sl3uw==",
+"13b9a820e6cf06b9bd912e47f10c0cbd124f658bcc3ec97f29deb964924d6425":"KQN8o+aXKhP+FNYgswrALLSkhLpXra8plA==",
+"140476b040b0125652416bf4d9b16613f86c9058f11781fcdb37bd4c0170ebae":"vEyueu26gleMKF4m12tiMHDMKijuAkU=",
+"1726944408bd6d1609a54af60e8ed565842be5dab1f775cf51a35182e4fbcb7a":"P9FDfF1sjdBJdZ6LRvk33SZA4a/Xwf8nAg==",
+"19522492b886e1178c814de7d6a5f3bbdb8adc4f9ec165c19c2d3dc7821e98d1":"tNln+/1ebRh5MANO6gz9s9BPu3c=",
+"19e8b47e5a22571c4cb90ec15c3600702ec8c23d6ce9a58f0d0f2d88334078aa":"jTZCJjLZBw9lN9a4K4rn83zdTWiBrZkfLQ==",
+"1a6f3d3b3732a8ac29aa0a6fa9d556510d655bc41ca20d22a460c0e2c553ef95":"5cf+jpGIoFQm8W4ymZOoFElESpSIjDc=",
+"1edca6855ba5bd1d474a5802b7308be94ab73f6bfaca348c53b1b09f4d57417b":"zebRYRAN7wyG4imnMeWMU79HifH48g==",
+"21930fd197f77ee7f8ccc5c8c9f32a393dbe12fa7152edccdfb8ea01654c2ddc":"bmvIR2n4q4n+gDI9U/mMqZaZcKziSA==",
+"21ca6399eb31dca72260b7c7ad32027aeb4c57a8d84977f6604a0338306e3656":"gX5MOSPrvKv6Nmgpi0BAAVmQG0eCn+M=",
+"22b4dc7b6e3ebe5d55b43e8c07e4728e38e4e1cf6170d7dc54c733208e28f8a6":"P5pavs2ZCPjmSJrlmm39Ox4QgBAs",
+"22e999f543d06e1a2b77795988de8eda0c26d615a90f649f73e0c2bff32ce195":"szHRrgrA3zJBBrXqH/gs/UQosC8QoJNByd1L",
+"23e83b7d1977b87999ff7c40af3d52b74314764e7bf798c092b76b43660d19fc":"AtJWp/s+yEEoH+84/5G/eKoQ6U3K",
+"25e149ebe80fa5490725d9fc310e930db74909c4419ebc204c1bb08b4d4371a9":"SAbVwJsSAo0gsMQ+j2RV+PSDbdM=",
+"2655e39218ed9ffc05249327fed172fccaff377cda4958768ad591c7a11f82bf":"aW5zCdREAut+XHLTiTUHhLmYgV8s5H9S",
+"272b21e8882ae18a6c85b317ba89c2298a306e01f60a7ab7f2270a8f5b36a5e8":"KD3K26Xy/f4IsN1+aUQNXDGEiMM=",
+"27a75c365ce6296ab081d4d46f47cd0abe786cea3a8ade2429ad30a019f1064d":"tV+en0u62hfwouduOcYJXJCL1jtafUc=",
+"297c654b25022b9a933eeae3b100288a124584038e2990270e09d118e14da9b2":"Dbc5jKqKSbdnkDZ1mOOnZoPFiQ==",
+"29bbb3d7ee40aca1a8d74eea78a624700b4a6f6f3208b7a1e3b1bd0a06f98d85":"gDyHe9daHJn3QbhfwqFmPrz3chO0",
+"2ad774dd0c216d02c5c87b6ca94b83418e36641116bd9f7202fc201ba8a45b4d":"nUq/LdPJlaprqV+eN1w9I7FdES60RScQPP4A",
+"2b0fb68146bf49a73bbd326f9b8b27497a0ef8ccc4ba62f3c7232317945004da":"5WjBTWECtJrU4Dcl/Adf1SwgV+Ef4k/W",
+"2beb11f4c185f9cc46998fd5f0347f1e53519e3663d5b40830f8b3d311b938c6":"S5fdqdYkRfCBqae4kAEjoi2u5ts=",
+"2ec68aa0c93d4323d01df37ff1aed6ae87cbfb4226dce3ff3eaeed3b06f7c5c0":"u88e41ueQhsUBQFpHtnR7dDpPZkRmvSZ42C8VM8=",
+"312d9100b53dc5b33f20ba68c59c6968062d991f59f5ffffdf69654eed86e832":"ktyi8hGa1zee7qOyhTs1DXv93srAPL8=",
+"323b1829204f3971c993fa31238841b9ffb10a343cd7ac4df477caf68b30d100":"eWRXZNTpk4CPGd/FBCYY4mpr",
+"34c3e9597d8e3a3d331b626ac7741fe3f097dc43d18521ac614be3ae7d4e8364":"K/rP4E42qYpCWizjS+q1UO2tOw0=",
+"35b64176acba11add6576e15e2ca3e690534fc27f2fa10dee8c3e5fb1a9ee1e8":"qm+PkoJrXdhLt9waImHzdhzgYFcPdqE=",
+"3d28fd97edbf185433b3ad7ffec8489c1762a2fe424cb1f74ba619cd446dfd2d":"H4RcqGUmnt+kLpRg6GMqqU5ELuU=",
+"3e56fda9c18f1495ef1680a034c7d5a4f12a91e1deb01b4bad30eaec3d57e572":"a64386it41+W217Lm5Fwq9bpDA==",
+"402e1cb9b8904fe7048bb343b1dbac0f32c71c0c9ee5dae4c8a611cdc0859fbc":"qEVkDlzJAS2Nw9TxhNmrqGzdNY4hcww=",
+"412efb01ef6c7a9255a6e8d4b41a6ddfd809c76fff08a8dcc84e0f00560b1fbb":"+7NJWtei8jwvuQd5xJ7UhXQsET8=",
+"4196adedd72f4bd8314c5232d504b0c2787020dffda262eb2dd4c8692a97ca5e":"Y273gg1GNPLEGIKx1fEXB/L0wdg7",
+"43a714829cbf49ecdaf4189ba06dbe81a11b87e6e4240460ff2a522b4ace93a7":"6hvmX1I8lW1O1X0xRyh2olV0",
+"443722f630d44de4af1b1de97cb5c653eb7be518cc64c182a96104119db5c598":"LbXkfR01JLsk9t+FX/8CvznflD4ejc0=",
+"44b8dbf242f53c6914b4534d408187f1fcfff6364d0aa9365c635c8d1d29bb02":"+xQeyJKzL9SpsMeoFXeHxNNL",
+"460cc39fb7c99ed0d0f0b298de4843e05068feb97b576a3ec3f7952099f4e827":"v/W7/K5U3iZOhSsaoHtkGJbDQ5g2QA==",
+"46308e33a2c7d8eb500d2af8ff1e628b0d12ebf80c91d501e80d168c1c10405c":"tvbvJnSGAlQ+vAS48Lqw5s+1U00QXyZLZA==",
+"48b63634b4e936bd4c101b39fce4b7578e40e2950e43ec208588fa2659db20e3":"Xrdxvh/2e5LKQ6LC33v0Ek1N8GoTyHVq",
+"492d3e616dbdee3a54500a97d905eeb7f2e04887b6ab3707d48efe3258bbd9b3":"4K5BGoApMTLDJ+D6HrEAiiw+dUjo",
+"4a4a0eb0950c80ec9893805b487555319350d287bd44dd4eed69bb48d4664a2c":"eTAcK/Qgpzcd7erdvdS/4tu0w15fVsc=",
+"4d80e76059ff1b98521194d145bae5cd6b1ea6cf5261dbcb1acb7930b8281ebe":"TVV8ic/SZ+x8lbTvnhIgtkUeqp+cug==",
+"4f1f50392b5705add1286b177b31b666dd1e3cdd6bbddd9fc4615e41eb8e8880":"590PPGPkL/1Njc045rcZxQ200reZ0g==",
+"4f402a80d67e7409859320771499525919923050ed69d8edf96e430691e26c77":"nmbQ/JuvYnfJU4mhnYYkF1XUojBCXg==",
+"4fb7dee29e5457e52549ab982a2475643258c0f2f382f64ec7f9724b1c85ab7d":"Dl1/6VKIr5EbMBOuhjt+nmTbYAmP",
+"4fbd5376438158f61596d43f1a4713104be15f4c7b4da7425465c0989f1c89aa":"rqYuuBqExL9eU6/Pnrd/2G7ab50T99w=",
+"50030f5ebe8a25ca71a1bac9a94fafa678750a7f40deb134b7a1588f08722928":"mWTlR4hirkGg1MIrZVllzHMA3aeHJg==",
+"52450f091f5451f2084e6da5b7084c397dc8799aa2a68e8be150cf3fcb8cb4cc":"3uedJmEnejd38jkChuPphc0NX+Mn26d02A==",
+"565eecc922b8249b2809e49c6bc8737705bb6f3716bb7c4892cedff7fc2bfae3":"IAUDmwDVP1slfJEXX6ruS3fq8Vwa1XhIWA==",
+"56e6e57a2a8a10989103f59ae049e0cb2ac09d256b32a61f4a6088263009adbf":"4mwmcwUOngW4/R3smy9c+r2txd+7",
+"576915684b55bce287dd9bcf9fe7f7b8c0c3dbdd586bf915031c87a08baa43a1":"xR8qie2wKmxM6mfc/r15AhKRSJ1TI0Ac4Sw=",
+"5a12b18a7b451559791b86b74552a96162de6389df20e2d97074436696a83732":"Ts48TgJKA7kq5OOTcZc3w04xKplr",
+"5a8d02b9695ebdddb0a784fdb1cb9652869c12df2ea590a55d1d2f4f97a340f1":"4VaT7DaDqvPHENQ2HVTx4v8cw1WBoOBhC7o=",
+"5cfe23cfa0759b2f725d7e7d83ddad90d49293652c9f1c3959573dacdd1df05e":"du8Arfd7PN0Syyk0NKFSBoAPXplA/g==",
+"5d32f4c7c27e56347930d7b942debf12e9c4afa42d60ccef02a9bc45fb07139b":"Z9F8p8W54TJN6hYw6l6dWXGe55w=",
+"5e23086ad288ec7e9a7c87eed227995928b3c6916bf430e89024593b7ec24fd5":"cv92YyNtrKQBZGGzdelEXIyULKbH4xpM",
+"5f47170da619885ac894632120cc09bc6b7f34602fb0d489437605a906de5f2d":"UBST7LO4s2ZjSpg6GgZ5f6+mmLs3",
+"60575563389451d950779a36728e60754a9545058c1c47c1466112a214682676":"gfQf/kkdRg97BLTyAJOQ14v2zGV4",
+"60837862eb188e214e3739fb38aa08683610c06c382749321528f0cb28234fb0":"5yGdjOWYNBrHgGcY+wbsmEwIZT2eXaSugA==",
+"61497d9e8a1ddf8c8d0f147f35b859d27a09ec578509d8e6e8c83cf6b27da55f":"XAIf36OFotVc3NE1t8WS4PV6vl6g4uEC",
+"644594d2760bf3b5c037e6d1803033e1806a21793a055d4b1ef121c70add440b":"ukSgTKyimdYXyWwMT4NWtaDDKGFsEw==",
+"655466f968013e08174a965e4553bcb4e367c6b9cc51d3ff43db33c05164f251":"oayA5feCk/ZsSab1c+uNvauOSBEn5Lw=",
+"680657d168b8edce0358a30ef7f39902ebc7d6c760dee8b2a99392ae1752ecb7":"Bh479agAk7fBDWch3vFKdBPc1e0FsQ==",
+"68c9418d2dbfd3c8ed27c69c87a568bdfbc401980744229e8be8c861423997b0":"8BXXO2VeR2+Z6iQeONfsQHpLTAPe3xIa",
+"68d52e1fe3561e02bfe25bc87c0bf928040a4b51d036a88d1eb52b1743fda3c4":"Jqvp/SmdmvSlmBYBs4OrQAhFfsY=",
+"6c18398343701eeb58d007edfed2cd2a230a41fefbf7be96f9e72156906fb1b3":"3HkbgjTnS2Vvt2G6Cfju4WN2w+3WsA==",
+"6c9be68b6a17eab07fcf980a1960d26ae9656142995eb6190c21e6f681a86b39":"/kFmyRfXk1QtSzROjjqhldAI4UYK",
+"6d5b8851bd22a7a091cd3296f15b6d1a729d26573aa72da5f6b8a9e72ed8a629":"K+kv8Zr+HJLsw2m39puzSkb9NlszNaZJKw==",
+"6f0e9d3489589ef62509c27963a5b75abb47192751268421d4e09105e82b0242":"CftGKzZn379vLZBr6QXrR5UmLLaJu2Q=",
+"6f6449875e34e8ee0a2ff065f243c43546c4a2a6516013291c0369dad3912c31":"1BJ5gtZ5mSxVPcgHeYRcBQH+vMfbmg==",
+"6fbd3a2f8430d4821bd3b7ae52279dfb914f8dd7d49152a66dd16f063e761905":"vBiuMiwqL52QW7Z566mmeVim5cw=",
+"6fc15c489035b488fb4747cc40887adc23e44b0558db3f3c477099e39c694313":"MEDGoiVeO1dHHJXdUYLwxgUglE1GrpQ=",
+"6fc9474144fc18acda50db79b27a06bdb0edb80c52a2eb0e03604bf9ce3866b9":"Y5iD+8yz6uNj24w4M97A7VDFBry/VQ==",
+"7135f6504fa6e730cd13025ec136ff74e91f3e5b5b455b3e3beac867f5193555":"oWOjb8p8G02oYeV/rqUCKUHqUGs=",
+"720ce163987d7f806fbdff53c5c638e18df82a5c63bf228e17124060c691022f":"Y3AT01um2J8+EF0rkiRZG9tS+fsOGg==",
+"738a112c911d5b85a86dd0cd096167a6166c6923f9a3c74db9a4730fc2ba7fe3":"VhFln2Z/osM21DBefc+zo4w/w8wbBs4=",
+"73d58d2a2d10f3579c7c7a76c97472d283fbcb8e3334758dc5b65c7a0d4834fe":"nw9QM0pkKY6LMiMcb9gy5BpDFZSE+YWdMjc=",
+"73fc195b1bd35f71bbde487689872debedbec25ca5d7d6aa76a29203e4072cae":"pOIqshtz0r3ef0OJlUPC4S/XWbIyyrU=",
+"743544f7d240dcc9708f89c237c40c723cd9fe1c5efe92360f99acb6bdf2c5ca":"CTx+isakJfY9JPFRZzTYdpVq2svOdw==",
+"7705f65b76b1ce4fb32617cc8018e406e5401292464618c08021fe55c60b1d18":"f1w+Zrw0q3nGcsMXGfbgyX/HjBlh",
+"775e6cfe15f98f95606d3aedf3129eced5e78e2f576163c0c2f917b1fa7126f9":"Tybi8QuO7bO+TQIfveY/MQxn",
+"78a67c618ecd63dcf4b3f3e8b87d2f9b23d6b4347dda26d21969141394a7f364":"mtajoiN74mDpgPDz2OLWtPHk12jGG658",
+"78d9b1697ffc919acedc6bbcbd40c8202b771215b6970c56738d39f59d47ed07":"MoJ/2lis2u5eQkZhRkYXcphj0BV3OQ==",
+"7942f7fef30e68f52e132dbbdb5796efcaaea6dc21bb09f94f109b3cbc60532e":"oHRtBLIZfddP/EiAtNO6RVgy6hsyn+hR",
+"82664ebe8647a50453c6daf00f801603abec9c7e91f6d791cb9cd060c2387093":"TmvDOoyoTSQOIsnqtTjBaTd7AGLZYRVK",
+"846c3d8331a7c5165abfc93d023ab1dd3b404fbb541b7625f81b3481380799e1":"8ASk3NhzzkcYF/026dYWg7ya9WU=",
+"86bb13229acae325da1e9246be0de184a148aba7f79df87cf5af9eb7a20f90cc":"iXim74S41Olb6k9iHGg43XvYx1LD",
+"8900c11a4fbc403f539be10ffdbce942d4901eb9985b3d60c3c65fd3e3360d69":"U8XNxtxB0hqtnyuRorf85srZ0+Yfi94=",
+"8c727ff53c4098f65a38f68d83666194a08514af03a5f720292ce4722d5fa360":"QUGOG0em1FbYlt6iIz7KF+gOpMVz5w==",
+"8d93c97c1edbc06cb6496baed3165e0743c0802e1e58ded9dfa84e891646c53c":"0Pd5BHxtnDNgHGKz8/qlF88pEg==",
+"8e0f738c10bcafd61fca83b790e03afd0b3edae93dceed8b261831e9fb960173":"Vq4BfAnvpFylLfUNhqEQWs01PaA+rQ==",
+"9680e389de8eba8c59aeaf82a383a49865f6d3385a31e555d7f2ce8d8043fbcd":"cMHYPu3cD/JuFBMhZuroNb1DAZrGeQ==",
+"999d18227d3fcee55db4f81d1857020d7b3d2f71ad3122093c14193ade957b41":"C6esFTtL1qI+fSWkpNjYPLHqMmIKajE=",
+"9d5c7aee8f29486728a15e98bc4b52b958c2cc8a57011c1de5988f88840f3b72":"UNLBXUCnPPwQUekxTBqY7ncFXv8R",
+"9e56af6caa7001095b7e2c249f339327a29467d86e221869b94d7f7c1e759128":"uOBfpDwZNzfwbhiPNmRGc/w9BO03hqc=",
+"9e88b03450dee92a8eb782c3ba7a28c216e635d26fce7defbbf2b52c0a45c18a":"/A31Zd3Q8VSdEQQx+LqSI9F7NN5MUd0=",
+"9f612f9084d6526ecc0287fd3d5d9031b4b3b82ba3217618863c80257b9bfbcd":"Ur1qprEQ6vgtUcRMkkY0XJRVmqE=",
+"9f7ab824c500cd3e16d1081e31ecd1cf8415a2eda40da684e58bd0e50d71a34e":"Y7Y1ZtHRXMxM2gnX9lbHBv5+9eLb",
+"a261a5fd4de1193ff38ddf68c82cc9652ad6fd10f12dc7d8172d476ed13e0540":"Qnlql8PT+oWaCWD0pvER0KtlbeAuuvU=",
+"a3063ffc78b8a032773745e8c9d63c271efcfaa151cb19dfbba598775286eed6":"9IEgIcl/s+WTnbEl0x0GMJpQszH0",
+"a4d9f2038833aa9b5bf0d32c7cf28e2450f977c6f1a76cbf06e8f00357f8fdba":"+qO470ow+NsTeEwxslyOhe15ASPpjCWz",
+"a735845b50e4317c9f597efd2fca8e013a6d532e66b57140f2cb45303aa12bd8":"zAf1jMML5PXDR/r9d0T5jVxBuovgqx4=",
+"a8c3c8d20d48893b2a501f78ea8665701e57024907a2bb7142680305c0330eae":"BnioGelrH57quNvKYHGXJ7JH8OSw",
+"a9b5b05a18df8e1fc0069e23d905339c7f3d1f77a90795b9732696b7bab42cb3":"jBLTieHy2iXljUHwjqqIzEYhgtcRCeQ=",
+"ab6753c5ad64e629668c0be55e4c0a273c938c98b3610b742b85ab817187563b":"/CMeLzvIKIssZBee9Tk1BDU38d2Flg==",
+"b1dae4ff5fb303d087cd36d177bc66e91570f51e42f166651dee0bf5ec978da1":"ndV8J7H93p4bisX/DLDYpqxDSjrdbmqBuzrY",
+"b45c11d96a70d1fa28296e9b66913d683f6096197be6b5046ec9f8c7733eb1d2":"FchjkUkNn4R4848uJqZ3+99fi2h2Eg==",
+"b6b7d687d9c387d6271874283effc22f70467b780efbf59cb236e309973f6185":"2ZqKRFeivVADRuwoAA56nOvRk4qlWP+NnJoVcg==",
+"b6ccf5c9930a1de693333ca7b03663c5b0ddccb657c7487cbc3101d77c500fc0":"oUxveUomw3GlnsXeFOs/z9t0JVNUvj8=",
+"ba3dbcbbec0e3c8c02cee24fe94feed3aa192215696bece707638896243c0792":"sw2lkH5KxtseQZYYtLvQXIU2eyg=",
+"baf5679313cbc212f52020dfdcfd7cb23c6097a63cca64008fbf25461c7b1d8f":"hI9KMunxZgC8aXqizVcFP6Wjtib3",
+"be6525327c8fb86e6d8a7978c98f7eabae7ae79dc68fe4c9fa190ed8faeaa085":"9ihlnFb0Mk32g92LjZFhFJ3lAzbXiZw=",
+"be7ae33c00d23f06b4f37c218c659cff86e82314a1d839db6338c1fce4f42550":"Wl8QOniaHWmG0YupGE7isHSaRABDDq7d",
+"bf29c29a703c52d96e140610ddd15928bb91e41df26ea0297fe0ff01f85a343d":"a/wv8FWSDwKuoxfj9V/Yi7K9",
+"c05b9cf47b613f204918dd98614082e793378e000339fedc6d0d243ddff2b74e":"GibyN6UfTriZ6HQGdb0nMbTrVP4PgKU=",
+"c0fdcc0a76d7d3c189d378a2e56f91a7c339b6536274981cd62dd8e49e1b9040":"7pxIpiYDbzH5V7FnsIfnlrXfr4w=",
+"c232d3b752f3d32d119dca89d67c1784e37bebdb712529217ab1fc50bbff0593":"7AoKWnCweyvCD9WltLsTljXc2+IVqtU=",
+"c2773daca6209535ffb52fca1ce98e5fa5b8628d1a27a49835a93ddea1046d9e":"0WwARz7awqvaPDzP+IsY+Sk6XViRE9v9",
+"c5c817464dea13a8be7d3824249faae475c2dcd7370fb4d4a424183b5bed76ab":"MPGuHHV2vdfbx3TeCOEORnbna5g=",
+"c93d527622f790917aaa083c3ab2dc8cd058208adfce8bb3ef9fb77bff16fef0":"vY0PewkVbrv4mTBygMdDb5fDdSI=",
+"cbdc32f624937274ca8aa0365fc35040b3b1f8f2a1201b4b3f4018ef5fa283aa":"btMNSn9YA/eA33xI7pTgPOGh6W02ItQ=",
+"d227aefd4052b69302444ea905483c8792fdcbf8b59a21bac2372811bfdfa44d":"K390zj2u93OVic2dUEt9dsm80hRyvDE=",
+"d34d504b5a36f7c867aa3554bfcb2faa3996b73659fd16e2db9a3d5fe383a2ee":"qEkyI+hCJmLDRD9XdHkI1mEfdzbvxFdRnSs=",
+"d3a7055c263efe127f741217821b8a93d5ea5ee4342108fb987957e7a9b8bace":"+rgDKBlqRm6NgVhjiOtwkdnty0yW",
+"d9bd7e776ed4bd5e9ccadf088e7b921a64444f3a99320f8f7df2897cce77fad7":"YIUoZo/ZcT5zZI2SnjRnEId6jdM5Yw4=",
+"dba0daa3aec4b8369728d06163edc32b8d32c3d75fceb4fb3f47bd7f7452d08c":"bEjrcb6SCDWjPA4twyThXJrIOKz3",
+"dbc5ea25c3773501c05d9f89a5189fae008c2a9777c471db5779cc5b74cfdd3a":"rFWmQsFLSpPl8hNRPootgglIPQ==",
+"dbcefe995e074e552edc089de6e5a1340033dc55b4efb853e9964ad27c0d8507":"3oweboXA7YT9dmC8K8tjua5G+Mypw+rt",
+"e2d73ea9a03cfb465f7630953f86a77173e658ff1bf39994935c530676e9e83a":"VGHm0yXDo0S2aEyBdVv5x7P5",
+"e3132426abab34191cedf3ab6e1e15c680d223822d5d9e7282aa47a8ee84e97a":"Kwo73eRYx8mwal4Q7cDb0A1pV9WqL4vGbQ==",
+"e3b6977c5d94b81720eaa535b2e1d1c02cff5d9bcc2d58250522083d636a1601":"/sqXT58QmjOs9MKSjpJyhA5DijL8dQ==",
+"e47b86f9d87ca5961354da391e56b06e2df9d21d63de84cf11e9d3d601d3267e":"G2zAI+srgVacemnAc3sWlbjZuj+ewA==",
+"e6399b65d56e614e0b087cc37164254abbc6649bab196a94c49e3416471448fe":"b5u/fFThZkWJxm8IER+XTlJZ/Iw=",
+"e6915fcd520bd0c81f35b60268d4a76a328600e1943cb96769b1cb7e4316c685":"J5hFZlyKE037IdaEfWKEq1/x9SSf6d0=",
+"e6d08412c42e0a182a3bbac62dd428e330d7d49a733bf9cd36ab962b68e829f6":"YekYvR8BjWsneBrvo4qLRd2gBFP1",
+"e851c81c78401022646c7d88a3126a2d42a3e4decea0420a76e0add04dce20c9":"L7K69tuk4urC0M0hs2CbmY0f/40z3Q==",
+"e873a0a343a97346f9f3300dd1e363b1c9485dc9cfa745d9bdc8566093cacf01":"NUZVdDlzNpdB5QcPsJMytznJklr2cg==",
+"e9838c100bfe86f1e233548df81b0060e49caee4784e25ce37e1da16a39e80e1":"zI46MaMeWfekavEWa25bu+Ec+vbZ2On/",
+"ea8be812191a6e7b508b2691ad3e2df16602e2cd038f251949091ff0529aa394":"jx2EoqepTLqc0Sef+rivwikvIS1cr4IQ",
+"eabe9a29665e240a2e7b2f2e85d56f34d404ec1c319c717e293146522e805a36":"2dBoV8vVYhwuWrF8yMdfQ8g6wxHOpbc=",
+"ed92b5300e947368f10267dfcd95976cae87724af410fd9c11466bbe88df9ce3":"lNJV8eNMSOc80IG+/tF2gba2dQ==",
+"ee797a0a968b6131df6793119c7ed43995f87c3a6dc44fdfceb6b3754f5f8a9b":"7A9N7KONlHJkokgaWGDBq+7dyg==",
+"ef1309343bcc7062aa8f03b09cdf26ea2108f232828e721fcde9679c24b919cd":"ZEx8QEHuXFzpR+2gEV34UQe1wo/V5g==",
+"f0cffb23097595f78455a39ec9d2b64ce8466fde985dc09123e71cc759c9a195":"lubrY6anV8PBROF6qY869+o/djrfGsR43A==",
+"f75ee82284f7a656b5b0c3c4d65cc69d6634c2cc11547a5fe2958940df83302a":"VdaDfLxbuJ134FlaCqLlDEug1Q==",
+"f7790db8a760376326d79c20b1f5f627a3ecaa2fe4e5ef9aa63c07cada8d9f8c":"wlNZnfdhD8LhTv6k14mrKDnfgpnb",
+"f89d8a731c99ee368d73f58c93303602ecd8d9a91356c2e8e25d242d9d192329":"pcPz/IfIXZ0aGZFBSDFfzHCqSB8=",
+"fa393b7ce52b5fcb41e1d3c1056e6d431e214ce10f32c1b951fb1acc43ce0b37":"4T1hvT3yQ5zS4OnGtM/t2QcG19xgAw==",
+"fbab05bee21f1d186714426f32804ceaaed0b971cb6d2ce2e0a6c24bea36fd8c":"8EsQcDDKnIHuSJNQnsrlMpwKEBFx",
+"fc63eb2e96cf0b9bcac7f779f76359b85453a5d475f3f7f4e03b0586ffc509cc":"K/A3NjupbYbFBEL86dxmHJTWRos=",
+"fd72fa5b698400f644c75992ba8965caa80653d0494472fcf36f7b39efc34765":"dysHEaeq+Kz+a+tvkYCwBN3lSepW+A==",
+"ffa30c64a3f8125743650009e0c0e85e0931b3671c44d8bad5e170042ce4ed85":"enLTr+PHYpgnMjEe32BJO0D+1A==",
+"fff96c2752becb20ea3cea1871f79564009743163d15d8ea29cc3f69ed465502":"kZkvrPmzZLxnFZAu5UEPU3LMdUl+"
+};
+</script>
+
+<!-- ================= 3. EXAMS: no longer stored here. Each exam file is named  ex-Course name.html  and is listed in files.json ================= -->
+
+<!-- ================= 4. EXAM RESULTS (each mark opens only with the student's own ID) ================= -->
+<script>
+const RESULTS = [];
+function addResult(sheet) { RESULTS.push(sheet); }
+/* Password for the Exam results page (salted hash). Change it with set_results_password.py */
+/* RESULTS_LOCK */const RESULTS_LOCK={salt:"855c7a5eaf8b5cf5",rounds:10000,hash:"e887bc97c7ff5cd7174adef0563a7341ec71f508224ed3b9f99ca09f8bad17bb"};/* END RESULTS_LOCK */
+</script>
+<!-- RESULT START: intromed-mid1 -->
+<script>
+addResult({
+ "id": "intromed-mid1",
+ "title": "INTROMED. Module \u2013 Mid Exam-I Result",
+ "group": "PC-I Med. students (2018 E.C Entry)",
+ "records": {
+  "3965d65886b3603616323756e21574e8728a3d64229cf32c08225a6bf3452af8": "rWdZ0cVDVnOO",
+  "84ae2e053598841c59c56aea86db1802a36152563d91ed9b5772d18b090e45f9": "+9TIjTk5hUE=",
+  "6c4017a77e8881a541826396241b1580900a61e35b581e4040b3be61f2f2c94c": "C1A2N89y/TE=",
+  "98174181a906967ae23d2c3f8b3f8070dd06134ddbff6e8058ad21c044c35971": "de+j6x65p0Q=",
+  "b00ad6fc179a664a9a42310acda2bfbbdceed6cd116a49af2d8b2c2b30f7848c": "MfsuOFVbOQ4=",
+  "a5653bb5a49de541bbc4fa2855b89129d09cf7a095a0267db34a0bee13ce0477": "WZQO7S2Ax2s=",
+  "76b69a182578a9ad248b7dc5ddf362b5b684dfd9a8058e938a76e802fb67ef4b": "LqZn4ShZakT3",
+  "7353cce864b65f23af03008da65fe4336aa7e7ff3a373598112c6453a879a167": "c+4godVnemU=",
+  "92fcd02ad250da69015b15132de6f61d820125b1ba370eb0c0a9ce8b95a0d55d": "FX+qXLSF1ybH",
+  "4c8aa40aebd585af926b3fc2c0a8317b41f7c80f74e7236e4574b9bf295bba7c": "cqVvVDJ4H/0=",
+  "8a0790b097c03cee17e2e0c463f95581ba9fcfdc1dead3d845b03ba9170b0285": "CWKDGzRZJJ8=",
+  "f93377c214118a49112819f4aa05a2c16d8eafb3c7b14f54e9bd3a25607f39e7": "9dS1ChRx9xA=",
+  "f4d1c0e56c3a1a39535d476835f489d2afb02084809d97e19e155bfa2b728bdf": "fXIiGEx1izM=",
+  "58741abdc44cce23fba9fce8dade2a1fefba2187c83ed639d8e8b8eeb20a9210": "QaJLsJMPDI0=",
+  "a5d5f43967d2f0b0cda3b47198b7b05e9ebe55693c3711c6a0f7daab956c9394": "L4Qmw57Ipsg=",
+  "6983c14e4b2684da8cd6732e46c11e9c49ce15cd4b7d461679d5f6c986f038f6": "R+GqMcFDOYM=",
+  "b73cb0e26fdd04bc8b0b636a2bccb37ef17ba98fde20579aa808f269b33707a7": "nImRozAvlSk=",
+  "f19523b646cfe86ad6f8027cc76c3339fba8e8cec62f558dc8eb751b2282ed2e": "sBnhdTNusmKLTw==",
+  "cbd787db6df7308d08b1119f1a42fff52311385b211c582bf579e6b9968f9d32": "oggdhSImEAg=",
+  "5460a4f61b5df9ea396f0bff31cc6e3f8e6c28bd43723d2b9b3fced0746fb9df": "/Mtb6qtfy44w",
+  "dc39d4ada248ea3f988071d2429e97ed45eba75ec1a064fce86a58098c30c6ee": "Hl8UGPQr3UZy",
+  "2b9c53ba725a8a9bd5a53f8745dfb28d6989444d6a20b6a895ef891cebbadb67": "z7zvb3EpWm/b",
+  "66e153fdf3a44dca69c86e4ead922ff9aa30f34e8b9f6af763f0475055b55fa7": "hTE4iD/YCgY=",
+  "6f379537c36c6290c0539a5c92dae797112928eb125de09fae8e7dd9dae73ec6": "uqegsm6IAJk=",
+  "5c0dfba9f1eed15d67262ab0e7bce01f40018af811bb6e8b4421450470ff4dd4": "sWJt+iUvNL0AGQ==",
+  "907f2317dc47a9c6fa4ac42c26822cb73bf1a1c7200a162860b0fae26ec7c51b": "n2780mP7hIo=",
+  "c896139e452f6bb8ade53e0d58d87cfabc319636a62eefe3047885a6aed99e74": "ZAUH3lrKais=",
+  "84fbc1b17ac765c07ee7040a972769ad6bf2e48feef349580f4b0012af39e65e": "knIRouzWtqo=",
+  "88d7b7b578576a22b57bd1442dc29b6bfa51340b18516b0b69def4ce4f555d62": "wYtq7Hm2SAQSZA==",
+  "a9f1b30b83eb4dbaa05cd07b3e285101b07870b8c4d71b5871a697abfd290aed": "Q50t1Dtc5bK1",
+  "a2604bcc6d39cb7017528d9df6bf30afdf78f50a39c056e4974e7959fb06bf07": "8lE5PYHZDk31",
+  "7d9a866d3526222cbb3650ac26ea42b8b37e71df85f33cb495d9c4ef4b95da87": "+Ym81p8Npb0=",
+  "919a660f770f2d59dc804c967332b2f5255e6641330b950da9f1616faf874d6c": "JsbE8Dl4ZHc=",
+  "eb3115e838b0c0baf38931e68bf6bfe28fd11a2cbfdfa385b17e17c979b418b7": "2zg2bqOAlwA=",
+  "6ecf06f942392c94521df75d695f4217a666c6d0e388cf21ec61c08f08b827af": "Ah0rg20x0UQ=",
+  "aef809e246195cf7fb0d93ab4c33d39309aa6ab63523733cc70e36ed58cbdc80": "fXy7BUiDGJM=",
+  "4d11a91fa68fc1127c3073e31baedf7e59a598d1d4e20122499fbdf1411c3418": "dHEhLkFOjSU=",
+  "b23b837e488b43d7ab9eaceaab2658ae20f6e4f3deb2d6ca7f5a17c3bc154676": "E3fjPfEfL7A=",
+  "2f9201b8a89f09bffd32ab16b526d35e4f5e11e6d830fbdacb0d5a5afa461afa": "vmhG82cOVZg=",
+  "4cc42b5b6e297fcde38261745a0e341a2714cd1ab2702fce279e334f207c9513": "HReutx711r6/",
+  "7ba2418bf6e4afb8a2239edca57502f5e581578f0637b3f8c019ffcf5b472b78": "TKrzYD10jAw=",
+  "4c8cbc0659bc296613b59f630c64a4b8e69e29bc03cc72d309417207b50bfab0": "eqK5OH7JPTA=",
+  "8362bf569c234b75e40ea1fbd8af6dc1643c27ca44ff1387c055560a83b34d9a": "A2BDcPivd+s=",
+  "a4457d15b2e812f1ae44c6f772a4913d4025855b5489b75134c7ce42490b6f1a": "WKr6nc6BPLrX",
+  "5b204cd7f6048da3458543f753910541f18eab287110575792d9cf7977b09b41": "pSkijIFgREl5",
+  "6bbefe85c5d0d83b899f8f5b42279fc419c1805fe8161f02e17d7d6826f854d2": "RRiS6enTcWI=",
+  "8661200c9f7d964c9f8f3c58f6f2f3ec3e80f1c76e8f7b6d31fc05658f3c4b3e": "C2hDTeUNF2Y=",
+  "5065ee62d81a1527893250d6c00b5b5c7d752c2eaefac6e0988abb3e488e7781": "JJFVufc1j3Y=",
+  "d671adbcdc16269e8c4d918db1be159ac35c11280168c52c0d6de97220612a45": "v/80ef0vowQN",
+  "3685dba6e4b8acfee8649d1552fd13986e3e3926436bc37b0e36dae5f47e0aed": "lsQWkKv/FAY=",
+  "2ea8fe656b618428524d069e2dea53265442f8fb37571d43c69eaef1f00ed769": "tbgyynQSJMx4",
+  "4207cfd5de44b68f6e088fb1d55dfc531a1f929e6c265038b8b9d5345aad180b": "ZO/gS+F/iP4HYQ==",
+  "22ae636e178869276c11793df4bf3cc4e6fdb943593b93a8e70732dde061cca1": "RH1TaeAGnbY=",
+  "38ba258d7e86015837df127d0e49a3762fc44501badca1106c1951b9a00df33e": "4Y+lKc0MM0Q=",
+  "fab1acebe7f2e8d6064cb04e69ce57724c0c46889bab3e600ecbc47a6dbc015b": "ocw2WgMhSIH4",
+  "80e0216661b90b86ac0971570929a5bca9aa3153c47b8aef1e0ac97c8e0a7028": "K+BDeblvpbRa",
+  "cf458fb1bdf934fd34c4f205d6e4f0b88a1f6fa96a94c220c3b9f4dc5a76a625": "1nWY4NHJ96M=",
+  "093c685918c4fb80531b8a20a065eb261b5d4cb78647a8eea46b52b02c942805": "ElvM8b95oh8=",
+  "2bb4dd0fb993a1e73852cf1483df835cc090d8b6beccbd3a3bf8f78271e1a329": "Nmfvdwh1BnRI",
+  "b6def31f06e6d98b6c061df07e833fe67a318af14c2e7289240283d1c3399f03": "vkissZhc4wtJ",
+  "5adbfa0e6b68e454145035417e56a627a7304db62374419c2d701f99fb142175": "ArHT9FKVGWM=",
+  "b7b403b8869b12ec6355fc1b41c31126115279103f8d7fc4e1b34b57b0f75e5c": "yz+jjrPPqfU=",
+  "bd9c0803a05cc13a497c1f0944d56f3642eb137f2bd94620cbb1cbb3d56e88a7": "RgU1z5sS28e+",
+  "6fbbf448906e286497889298e8d27f2517855435377141c33eab0d825ce34a67": "LnbjZhxccUA=",
+  "755fb31ebee4139a378bbdab8e5598ab5e18c616667b87741edc1efaaa7e91c2": "WUkjy1Oe0J4=",
+  "d396b5da96b8df930932d77e8b594b8590b346d8abb4abc71f2bb295d0b6a727": "7KmE55vJoGE=",
+  "6f80d6ff81dda7e0b2c799fc7ea3b0d3a9908215f22c7a52e93476883738cb68": "PctPJ/j61eeB",
+  "291abfb253d602cfadb9abb8e73f7fe66bf99c7c1ebf0ab588cd7dcbb2794f19": "WqzRUzbTy2c3",
+  "83f1a1829dbf4d67d16d8ef770757f71b65c3d581a05395a5d9b31aed94322a1": "PWvcfZrScfw=",
+  "c5508a6d412498a7fa36460612fffdb585b3e0fb929d79ce079af1aac1a88346": "PbnQww8f4iY=",
+  "765bc6fb39fb10c0b6ddaa19a8f790a4b27e8729c2d55387597a4ae53f27b25c": "t+/F/hNPWDly",
+  "68354aa0a1ef86227ec4ffa508be295cc7ba259980630603e46be5a87aa232dd": "zNovk5kmbtRZ",
+  "842732e41888083e09aad7bd821111b40a5392832218073f0886817cd506829b": "G0Wa5OSjgK8=",
+  "92d0a4ea68c5cc9b62bb3261f644ca4f3ea7cc9ba6db98b141dbef1fc6aed8fb": "TGqbh0CEo8w=",
+  "9c9e8cd2db7ef1f95f93fca51200c66d8b8dc07fe9a4427d1a4960cc11ebb446": "o9aIfzq3WKUO",
+  "d60c6569257f7626822fff144f889ec475a005deaee0d1d767fdfd68a98fe00c": "vtmNjewQrmc=",
+  "1b400943f9d227624d6cfc664c38136246a33bde1d630d3ed3e0c54ae4090578": "HP0SNE5Q3u4=",
+  "532c01e759ea8d7a2a97c4b374a55f82041bd3e38d0512b21ea77bc526e50525": "JfrhD6BaLhIU",
+  "e2fa18408e85a73f5d1d883bb7d79c63aef355ba13086f1522663ca617e5ae3d": "yXMlOxbp0Kk=",
+  "aa04baac27663db33926b135dbea74229e5a38c999e9a905604543c1bafa344c": "Dr2woL1w0IS3",
+  "ba320fe6ea01fe4649615a6918650e440546fc6662db5a63e706a0022ca92c89": "1lq/V0fmWPwI",
+  "848a0137044cec6670bc52e8850b87b0aa75fb38163126b8d7f7f0631b3b90eb": "aDnTBEjycL4=",
+  "3be6bf389c0e0680533a43476ba07f0f91d441f8ca34497c6494afd87da44df7": "oIJxBj1nd3I=",
+  "6711a9ca53a8fcb3ea1d8fb247ac0c24c376cc9f2b9a33a8fb5f94140475d442": "PreYT61bnec=",
+  "272759111c3ac30e7e3990407ac20d93301b4ad422bbcaac7da269bc5fb4a9df": "RGPSmgk4el8=",
+  "ed884de32ad630beed17cf3fc5cbcedec774f4186af5ca4b43b1fa6b9b4bb7c2": "uX4uvRpiGjE=",
+  "c32908668f883b3b8a88cc24ff3adbc0034e31673d998acb5a0a2c44357d9bc8": "SN2VyuIR3oE=",
+  "e1b52e0e13767057e1ff3ab87de34806385d254510752b9303c2c1f67339152e": "KnkBjokpCyQ=",
+  "923f0ff65552a6b743771bf90df2e3a583bfa262692598f5724243d6392fccf5": "bKTYMT6+RPI=",
+  "0dfe4ec286a4d77ef7ae3d2d49c0d997d192c733dd0e136c23089aa74b79131a": "Hnno5LQJ2Vw=",
+  "b5d15c351f92748451ee7ea00c2572a6d638d96de86fd8f7f4b8a9acf736aa85": "FEI7rzpQ5u8=",
+  "3c1502b1522f5bc8e19a4364d98e19099a0dcad57ef9792f6f39ff1a88f11e20": "iUuYEMFXWwYS",
+  "a62ecf6043650d14d6742fe4670a23b00570a204cc52276330cf4b0d6ce5eef7": "T25AC+YIf6Hq",
+  "93af3623baac3186abade485e5fda3aacb178b5044ceb7ec200fd9f79e1dfa58": "WvmZ9htF9zU=",
+  "ed2f443c552006d79f994c03e054f005176e176e04826dd9e57a48979a1b4c49": "WUCzZP3tEeMN",
+  "50d1f5c7d048e92b96eb68681262937912f0d1116f3084e98fc2754be9d9c562": "UL5OuXnhhLw=",
+  "e8db181e6538c556ee8d769c74681b71f9562aa6b1ab4e8d3276129818d0ec6b": "gdk3PXVOiZF3",
+  "025f31749cfe4bee2d94caca956e9d3a1f91a6d83566c4039864e2117bedbfa2": "YhHKZ6LkPvo=",
+  "454a248915a4f99b1635dbbebfee6a420e512abae9710f6826321da388a1f349": "7scaOWmw6JFd",
+  "d0ec38c2f11654b3ee830bd0954cb3bbf23df03fd381baece7f3e54c382ead20": "cv/cdZt7grE=",
+  "7d14fcc9db97db6e1e03b7bac91803321fcd96a76c720a426a7bdb024c89736a": "zW6cMNdYyZ8=",
+  "68027d3e94d2a30c76e797542aadc0a478d62954ed3ae0c8c15798d7b29f86df": "V7lxZuao6+0=",
+  "002d1e285136886994998f781c369c4ac5dfb295baace1e247db1ef494cb4389": "RoarmjVVB38=",
+  "1812cb3e1dfef9b59deaa307a4f7ae215091613bf8e35444d0323650201b4623": "kOP6ehHfTF8=",
+  "4198f2417133c9f1ce54f3db23dae709826bc95a7b24ddd12f3691e4b44795ef": "3CgjpsWpnBw=",
+  "b16a10563b6988913d6f1839476953327d9c9154efca389fcc3e6fcafdaaf4a8": "UMsJqpAToYQ=",
+  "7bb335d67b9c67bd68ba7f9ac97f3bb69ea764879eac4080a82d8b2ea6be68da": "/+oGaES7HzY=",
+  "f93912d8453baba8d621e0baf567316ff03ff8a942fa89a292913d83b098d363": "F8eRhSiGIFE=",
+  "c787906a2650c5fd9c7822751648f7c0d0f2fdf041e435a365bfcc0df977ec6a": "YBAXj0ackiY=",
+  "ff99673ae401431e32299bd74cb78916195a7ff53b78aea9b9b3d73eaa7dd726": "a15Uk6Lali0=",
+  "e81866428c193adc85dcf78f856828b10cc999b1502ea78241189b47ea4f6a87": "/J3gML+2Ut5R",
+  "d9b2b4c6ff14653ce16261864b501f26d3737979bda4c442f67ab6df667962da": "LR3INMq1nk3V",
+  "c4b331d531734c2797b148fa771a52c336f5470673d7c0161531247e3d9a4d7b": "IuGlK45/eOM=",
+  "ba9a18e071d71de79c8aeeadf787a0a306d5f916eb729c19732ff01b8eed5417": "Ly5ruIsWAHSC",
+  "dbeef65616de21756e59219f708d3ac904809cc7aebfd6a3e201df5683688f06": "QgVzkq8LFBg=",
+  "4bdc28fc0bbb5dc3de3091149e90b7b73aa97adb0dbfc61f452b46bba926e141": "vJ/8DKmZ9QU=",
+  "7c8072f2f5e20525f64919f6d1c6751f859b6c46f4d54628d9c6a7ebcbc504c3": "YaAQZjb1hbg=",
+  "651bfa1d62cd493ec28acdb1b67489f05db4aec1ce7715ff7b26d2f6737fe411": "uAO+B8eow35p",
+  "59bfcbf2e9f31b9dfa48f50a52624b8a2de8f30d417562fdc294ab50d4e964e0": "esuJZT0POqE=",
+  "26e1bd20a175bf739a346f979c88f2915df98c1c8f67096eda41aea0324522d9": "LxHoYp20Etjh",
+  "2a926f5525b110ab991e87bab6e7ec2c904cf29d5caa542fb993fffa25dd9e3b": "Ysy+r5bd274=",
+  "e32cec05bcec2db8adab38bc75139b593dc5616d31317a699603687af6c4c8f5": "jhs4CcFsnekf",
+  "161585c7638beb16de0bebb609165d6f44980f5536d4072369e233c285ab85ab": "YpvOuPD+4XA=",
+  "c05c275f7596446c96d0b6e7d12cca9d72d1168b8a2022d53a79a39fa3ea6f99": "M3p5b6eNqWyZ",
+  "dbf962e71dd0b428a06f8b2f80bf98791f08b3720013d2bfc3e24ffc63adcc6b": "ODbFtvtORkqq",
+  "2659e0266bb3a47bccca7bdd26c2d08f5833924a16e14c8b61d0a47a8087b3b2": "IFgcQAJDpJfK",
+  "b1bf672b99865e5f25850038f43311b7b20cb3b75441539a7f8d285ea1851c15": "jxUh/kB5QQ3g",
+  "252b5c66f08abbab55ba29f6c18b6eb64fccdc2e687de79b92ef4d286a7db0e3": "8cvDa4c7lUox",
+  "f38d14746efe4e9889029dc371362e3c63d187b1ca7a113b362166d22b2a3213": "yhbwb6HI3A8=",
+  "0302974280d7a33da82204675e27cf554ee620afb296e598d7e713fd02f2312b": "zFYzbTI27PPg",
+  "0e61abe2fa0decbb7346604a6e4532f2e66b29c70e1016e91c8de61b3757aa3d": "OC2UJvEismw=",
+  "d8132b5a3ccfee452157ef825bbc332883c232b2eba017eae56ab6a01a4aca65": "4ZuYAbHilTTEdw==",
+  "0fb72f99bb5287b4eaa9fc42d1c5b85ed552651fff9e5bc2ce8e42e5318c8189": "Pi2S9Tfvat5T",
+  "867bd0b1c1626d17e5de015d975853eb4f8b20a5e83f7ece0f4dba0b371f8ec6": "Yk7UnuLfDDh8",
+  "753ce5e3f4f380e4478ee5ab997809f1d8ad16663891cccdcbbecc0ad09c72b0": "qo+gLCwWgnI=",
+  "9c89271c61be9c3ecda99cf0573aadcc268ac725e86f14480263699948fbaf1a": "G6vv10QfI8CU",
+  "a8bbca7cf87346c0dc54446b8d1dca8ef6ff003d351d93a8d20c0218368c5453": "SGixJQGT4kQ=",
+  "16fe54c3d6392b4900457016ab62aaa9a6e42e6ec5dfc9a7d93633254df7af47": "6O+DMdK36AUo",
+  "3c47252bd999ac4c24ff230c60282849b55e575dd720fed430d9ef8a4d4c2470": "IbXdMTU8OAbh",
+  "f39ce3b5e07d848733b9da6f002075e114eca7d39beb37e773cd6b0597869174": "22kgm+D9Q0Q=",
+  "f8256eebf5729757a16ce5e2788596f49b9a7b7ada3d33df7aad852e5e5d84a8": "eT+HfcZBVF4=",
+  "c186eda33426d85deb0a3a196ca19f3babd1a283aa3ea54900bab1010cf51ad1": "7B5SOJGtkns=",
+  "9122e9d9607287fbdd55fe487eaabbf286c13d75e46c528a3110765b6b267e6c": "Lsf9KTXbfAQ=",
+  "3b5fc7535c0b48318e139030a194c70882c473d43f87d199eb8e622f22dd35cc": "XA2P1ifZ/20=",
+  "355e66f4fb1b4206abdb3dfd90529cbc66b62a8cbe50bbb487e1e42bac86fb7d": "+9RLC7sye98=",
+  "bdcda2cd14b2d499e68956b834d1a26ba0c942e061376aa9bc30c5b6a5a71d83": "QY0+zBndUiQ=",
+  "ea127d7eb16492cd53711d23fa97a2592b01ed35f22bf5eadc0e24d5729a3276": "JL7J6bkfed0=",
+  "a39d9c42364b3da14f09fbb6636ee61a8808ceae8d22bd53b54a6cd3daa9c4d8": "9hQThE3OuF4=",
+  "6a88295390dd0ae3889242e916a88d8ad9f6787ddaf11b7637f98179606fc184": "TpwrJeRPABEI",
+  "c135a95983b4b803153caeb572ab647069ac89f45dab7c0dd2266e5080716173": "kzgEToyJRfIK",
+  "75272d82ae1f9243c74234de04d2f75197833a74f46db7f03a9bcf5ba23d8263": "rSydVJwFN84=",
+  "888afb60bce99e446ca2a0cbd07218f9891c1d3a3942378dfa60aec264205d7c": "0JCxiDRgPeQ=",
+  "4beeba54fb776fe817839b39d4446e3e1f51dc2ab85912648e131db17b163c0b": "lM3djb0xGcw=",
+  "0ebbe6d2948508faa8f636c37e1561f33cfc9709215a994ac6ee72b7f9038dd2": "Vcw+9AiQMVM=",
+  "93e209bac5df1abf12269bd272db22de631116b87d2130d06822ec175a08cf0d": "9YTEnyh1vaM=",
+  "317289cbaf2a0d8ffeb8d6406e588c9c3956d0a77fda4e7e03f24957080a0b76": "OKoaEwExNZFS",
+  "72272f5da38717ec1af9b37ecd228dcb6e874a152f263aaf8bcf4a29dff7d7c3": "hYygZmg8tREF",
+  "c1d98f6aaf8808a701b112462742dc79d90da48e1efff73fd87df4f546449788": "DTJIIU33s94=",
+  "fb346ff433873a62fcefb4fceec246b711c2445b6b37509a09cbbb5ec3df0eec": "1GIqIwSZZ4ab",
+  "a0cfadbbae078da54fed9bee0176e164107956d872954f33848b1350bff3ee33": "NRWjGaPb/88=",
+  "e07bf50ef695f45bf63bf12d515793c1787231fe6a83a24ac9d8a6e84a473db1": "aythgLqbom4=",
+  "d8c025286cd7a3c6af4715c058f10681c1045313ee200802540ddc33ee6829e6": "Nyic1sbXDuB1",
+  "a560257f7aadd78178d2bb088ebdad155ec7431052c99c63d487b53d79a032eb": "KzEOTeodJgc=",
+  "ef10d05f2f302f602c36074aa258d76a4c3bd33cb27d66ec64b9e17d6a611cc7": "n8u6T07DMYI=",
+  "325b3c11a725d9d04b2c0b60bced440571300f50b330e31336bd66c7c0398471": "viSd/6EuCU6J6g==",
+  "aa6c308f507200196b378ce2b1b60171766da60a5b8ca97048629c07501e0f84": "/k8rS87JOO0=",
+  "da64daed6fc4ecc2760fc48c577fea342d1196ba1f46b0c558a5b927a53fa3d6": "QbV4oh2SIo4=",
+  "12cef898bcfa3cad866bf90dc4bf5c770d4915202cabf487d2120fc3b2185a0b": "LkkN3WTg61A=",
+  "6be2303d077b7866de9f9f40ab90d74d2417a94792f59fae33e2ffe0e3963e4b": "AcSUqDLNP5g=",
+  "2a28d434002160964b457df4fad708b5ca14acced52910fcf3e4a5bc5a341619": "pG3f7s2FTXQ=",
+  "e888b68089b60a1501b9412325e8f582340b9f1a24ffc4fbdb8b31558c5cdd39": "/imG2CKwiGA=",
+  "6bb6beb3db5daf250cbbe87c837cd5217d130540de7565a6012045854b09c0db": "HV1qYz2Ckgo=",
+  "7cf9101956a72c0e3ca36efbd3c1f9fd6db1b78077d22ff2b8fcd06aef12979f": "4Jg8jNNpHv4=",
+  "b585a085d5fd34290d76188314da6093316cbea076354ce3d4520623ff96ad16": "nBk2QogM0Is="
+ },
+ "outOf": 130
+});
+</script>
+<!-- RESULT END: intromed-mid1 -->
+
+<!-- RESULT BLOCKS GO HERE (made by make_result.py) -->
+
+<!-- ================= 4b. NOTES: no longer stored here. Each note file is named  nt-Course name.html  and is listed in files.json ================= -->
+
+<!-- ================= 5. APP CODE ================= -->
+<script>
+(function(){
+"use strict";
+/* ---------- small helpers ---------- */
+const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* escape text, but keep simple formatting tags usable inside questions */
+const rich=v=>esc(v).replace(/&lt;(\/?)(sub|sup|b|i|u|em|strong)&gt;/g,'<$1$2>').replace(/&lt;br\s*\/?&gt;/g,'<br>').replace(/\n/g,'<br>');
+const LETTER=i=>String.fromCharCode(65+i);
+const num=n=>Number.isInteger(n)?String(n):n.toFixed(2);
+
+/* ---------- storage (works even if the browser blocks it) ---------- */
+const mem={};let storageOK=true;
+try{localStorage.setItem('pcx:test','1');localStorage.removeItem('pcx:test')}catch(e){storageOK=false}
+const store={
+ get(k){try{const v=storageOK?localStorage.getItem(k):mem[k];return v?JSON.parse(v):null}catch(e){return null}},
+ set(k,v){const s=JSON.stringify(v);mem[k]=s;try{localStorage.setItem(k,s);return true}catch(e){return false}},
+ del(k){delete mem[k];try{localStorage.removeItem(k)}catch(e){}}
+};
+
+/* ---------- SHA-256 (built in, so login also works from an offline file) ---------- */
+function sha256(str){
+ const K=[],H=[];let n=2,c=0;
+ const frac=x=>((x-Math.floor(x))*4294967296)>>>0;
+ while(c<64){let p=true;for(let d=2;d*d<=n;d++)if(n%d===0){p=false;break}if(p){if(c<8)H.push(frac(Math.sqrt(n)));K.push(frac(Math.cbrt(n)));c++}n++}
+ const b=Array.from(new TextEncoder().encode(str)),len=b.length*8;b.push(128);while(b.length%64!==56)b.push(0);
+ for(let i=7;i>=0;i--)b.push(i>3?0:(len>>>(i*8))&255);
+ const r=(x,y)=>(x>>>y)|(x<<(32-y));
+ for(let o=0;o<b.length;o+=64){const w=[];for(let i=0;i<64;i++){if(i<16)w[i]=((b[o+4*i]<<24)|(b[o+4*i+1]<<16)|(b[o+4*i+2]<<8)|b[o+4*i+3])>>>0;else{const x=w[i-15],y=w[i-2];w[i]=(w[i-16]+(r(x,7)^r(x,18)^(x>>>3))+w[i-7]+(r(y,17)^r(y,19)^(y>>>10)))>>>0}}
+  let [a,bb,cc,d,e,f,g,h]=H;
+  for(let i=0;i<64;i++){const t1=(h+(r(e,6)^r(e,11)^r(e,25))+((e&f)^(~e&g))+K[i]+w[i])>>>0,t2=((r(a,2)^r(a,13)^r(a,22))+((a&bb)^(a&cc)^(bb&cc)))>>>0;h=g;g=f;f=e;e=(d+t1)>>>0;d=cc;cc=bb;bb=a;a=(t1+t2)>>>0}
+  [a,bb,cc,d,e,f,g,h].forEach((v,i)=>H[i]=(H[i]+v)>>>0)}
+ return H.map(v=>v.toString(16).padStart(8,'0')).join('');
+}
+
+/* ---------- login ---------- */
+/* ---------- exam results: a mark opens only with the student's own ID ---------- */
+function resultKey(id){let k='rk|'+cleanId(id);for(let i=0;i<2000;i++)k=sha256(k);return k}
+function readResult(sheet,k){
+ const rec=sheet.records&&sheet.records[sha256('t|'+sheet.id+'|'+k)];if(!rec)return null;
+ const raw=atob(rec),ks=sha256('s|'+sheet.id+'|'+k);let out='';
+ for(let i=0;i<raw.length;i++)out+=String.fromCharCode(raw.charCodeAt(i)^parseInt(ks.substr((i%32)*2,2),16));
+ return JSON.parse(out);
+}
+const cleanId=v=>{let s=String(v).toUpperCase().replace(/[^A-Z0-9]/g,'');if(/^\d+$/.test(s))s='BDU'+s;return s};
+const cleanName=v=>String(v).toUpperCase().replace(/[^A-Z]/g,'');
+function findStudent(rawId,rawName){
+ const id=cleanId(rawId),words=String(rawName).trim().split(/\s+/);
+ const tries=[cleanName(rawName)];if(words.length>2)tries.push(cleanName(words.slice(0,2).join('')));
+ for(const nm of tries){
+  if(!id||!nm)continue;
+  const extra=EXTRA_STUDENTS.find(s=>cleanId(s.id)===id&&cleanName(s.name)===nm);
+  if(extra)return{id,key:nm,name:extra.name,section:extra.section||''};
+  const rec=STUDENTS[sha256('pcx1|'+id+'|'+nm)];
+  if(rec){
+   const raw=atob(rec);let out='',ks='';
+   for(let i=0;i<raw.length;i++){if(i%32===0)ks=sha256('enc1|'+id+'|'+nm+'|'+(i/32));out+=String.fromCharCode(raw.charCodeAt(i)^parseInt(ks.substr((i%32)*2,2),16))}
+   const d=JSON.parse(out);return{id,key:nm,name:d[0],section:d[1]};
+  }
+ }
+ return null;
+}
+
+/* ---------- exams: check and prepare ---------- */
+const problems=[];
+const LIST=[],byId={};
+function buildExam(ex,n){
+ const good=[];
+ ex.questions.forEach((raw,i)=>{
+  const q=Object.assign({},raw);q.type=q.type||(Array.isArray(q.pairs)?'match':Array.isArray(q.a)?'multi':typeof q.a==='boolean'?'tf':'single');
+  if(q.type==='tf'){q.o=['True','False'];q.a=q.a?0:1;q.type='single'}
+  const idx=k=>Number.isInteger(k)&&Array.isArray(q.o)&&k>=0&&k<q.o.length;
+  let ok=!!q.q;
+  if(q.type==='single')ok=ok&&idx(q.a);
+  else if(q.type==='multi')ok=ok&&Array.isArray(q.a)&&q.a.length>0&&q.a.every(idx);
+  else if(q.type==='short'){if(typeof q.a==='string')q.a=[q.a];ok=ok&&Array.isArray(q.a)&&q.a.length>0}
+  else if(q.type==='match')ok=ok&&Array.isArray(q.pairs)&&q.pairs.length>0&&q.pairs.every(p=>Array.isArray(p)&&p.length===2);
+  else if(q.type!=='essay')ok=false;
+  if(!ok){problems.push((ex.title||ex.id)+': question '+(i+1)+' has a mistake and was skipped.');return}
+  q.marks=q.marks>0?q.marks:(ex.marks>0?ex.marks:1);q.s=q.s||'_';good.push(q);
+ });
+ if(!good.length){problems.push((ex.title||ex.id)+' has no usable questions.');return null}
+ const sections=Object.assign({},ex.sections||{});
+ good.forEach(q=>{if(!(q.s in sections))sections[q.s]=q.s==='_'?'Questions':q.s});
+ const order=Object.keys(sections);
+ good.sort((a,b)=>order.indexOf(a.s)-order.indexOf(b.s));
+ const e=Object.assign({title:ex.id,course:'',description:'',instructions:[],duration:0,allowPractice:true,allowTimeChange:true,maxAttempts:0},ex,{questions:good,sections,order});
+ /* if the questions are edited later, old saved answers must not be matched to new questions */
+ e.sig=sha256(JSON.stringify(good.map(q=>[q.type,q.q,q.o,q.a,q.pairs]))).slice(0,16);
+ return e;
+}
+function ingestExams(){EXAMS.forEach((ex,n)=>{
+ if(!ex||!ex.id||!(Array.isArray(ex.questions)||ex.lock)){problems.push('Exam block '+(n+1)+' needs an "id" and a "questions" list.');return}
+ if(byId[ex.id]){problems.push('Two exams use the id "'+ex.id+'". Give each exam its own id.');return}
+ if(ex.lock&&!ex.questions){
+  /* password-protected exam: show a locked placeholder until the right password is entered */
+  const secs=ex.sections||{};
+  const e=Object.assign({title:ex.id,course:'',description:'',instructions:[],duration:0,allowPractice:true,allowTimeChange:true,maxAttempts:0},ex,{isLocked:true,count:ex.lock.count,questions:[],sections:secs,order:Object.keys(secs),sig:'locked'});
+  byId[e.id]=e;LIST.push(e);return;
+ }
+ const e=buildExam(ex,n);if(e){byId[e.id]=e;LIST.push(e)}
+});}
+
+/* ---------- password lock (questions stay encrypted until unlocked) ---------- */
+const lockKey=(lk,pw)=>{let k=sha256('lock1|'+lk.salt+'|'+pw.trim().toLowerCase());for(let i=0;i<lk.rounds;i++)k=sha256(k);return k};
+function unlockExam(e,pw){
+ try{
+  const lk=e.lock,k=lockKey(lk,pw);
+  if(sha256('chk|'+k)!==lk.check)return false;
+  const raw=atob(lk.data),bytes=new Uint8Array(raw.length);let ks=[];
+  for(let i=0;i<raw.length;i++){if(i%32===0){const h=sha256(k+'|'+(i/32));ks=[];for(let j=0;j<32;j++)ks.push(parseInt(h.substr(j*2,2),16))}bytes[i]=raw.charCodeAt(i)^ks[i%32]}
+  const questions=JSON.parse(new TextDecoder().decode(bytes));
+  const {isLocked,count,sig,order,lock,...base}=e;
+  const full=buildExam(Object.assign({},base,{questions}),0);
+  if(!full)return false;
+  LIST[LIST.indexOf(e)]=full;byId[e.id]=full;
+  return true;
+ }catch(err){return false}
+}
+const pwKey=id=>'pcx:unlock:'+id;
+const pwGet=id=>{try{return sessionStorage.getItem(pwKey(id))}catch(e){return mem[pwKey(id)]||null}};
+const pwSet=(id,v)=>{mem[pwKey(id)]=v;try{sessionStorage.setItem(pwKey(id),v)}catch(e){}};
+const pwDel=id=>{delete mem[pwKey(id)];try{sessionStorage.removeItem(pwKey(id))}catch(e){}};
+/* reopen exams already unlocked in this browser tab (so a reload does not ask again) */
+function reopenUnlocked(){LIST.slice().forEach(e=>{if(e.isLocked){const p=pwGet(e.id);if(p&&!unlockExam(e,p))pwDel(e.id)}})}
+
+/* ---------- state ---------- */
+const GUEST={id:'GUEST',name:'Guest',key:'Guest',section:'',guest:true};
+let me=null,att=null,exam=null,qs=[],view='all',palOpen=false,timer=null,askSubmit=false,askNew=false,menuOpen=false;
+const dash={q:'',filter:'all',sort:'order',layout:'card'};
+const dkey=id=>'pcx:d:'+me.id+':'+id;
+function data(id){const d=store.get(dkey(id))||{};d.history=d.history||[];return d}
+let saveFailed=false;
+function putData(id,d){
+ let ok=store.set(dkey(id),d);
+ /* storage full: keep every score, drop the oldest saved answers first */
+ for(let i=0;!ok&&i<d.history.length-1;i++){if(d.history[i].ans){delete d.history[i].ans;delete d.history[i].flags;ok=store.set(dkey(id),d)}}
+ saveFailed=!ok;
+}
+function saveAttempt(){if(!att||att.done)return;const d=data(exam.id);d.cur=att;putData(exam.id,d)}
+const listFor=(e,sub)=>e.questions.filter(q=>sub==='ALL'||q.s===sub);
+
+/* ---------- answering and marking ---------- */
+const norm=s=>String(s).toLowerCase().trim().replace(/\s+/g,' ').replace(/[.。]+$/,'');
+function answered(q,v){
+ if(v===undefined||v===null)return false;
+ if(q.type==='single')return true;
+ if(q.type==='multi')return v.length>0;
+ if(q.type==='match')return q.pairs.every((p,i)=>v[i]);
+ return String(v).trim()!=='';
+}
+function correct(q,v){
+ if(q.type==='essay')return null;
+ if(!answered(q,v))return false;
+ if(q.type==='single')return v===q.a;
+ if(q.type==='multi')return v.length===q.a.length&&q.a.every(k=>v.includes(k));
+ if(q.type==='short')return q.a.some(x=>norm(x)===norm(v));
+ return q.pairs.every((p,i)=>v[i]===p[1]);
+}
+function answerText(q){
+ if(q.type==='single')return LETTER(q.a);
+ if(q.type==='multi')return q.a.slice().sort((a,b)=>a-b).map(LETTER).join(', ');
+ if(q.type==='short')return q.a[0];
+ if(q.type==='match')return q.pairs.map(p=>p[0]+' → '+p[1]).join('; ');
+ return '';
+}
+
+function finish(e,a){
+ const list=listFor(e,a.sub),by={};let score=0,total=0;
+ list.forEach((q,i)=>{if(q.type==='essay')return;const s=by[q.s]=by[q.s]||{c:0,n:0};s.n+=q.marks;total+=q.marks;if(correct(q,a.ans[i])){s.c+=q.marks;score+=q.marks}});
+ const now=Date.now(),timeUp=!!(a.end&&now>=a.end);
+ Object.assign(a,{done:true,finish:timeUp?a.end:now,timeUp,score,total,by});
+ a.used=a.finish-a.start;
+ const d=data(e.id);d.history.push(a);d.cur=null;putData(e.id,d);
+ return a.n;
+}
+/* close an unfinished attempt whose time ran out while the student was away */
+function expire(e){const d=data(e.id);if(d.cur&&d.cur.sig!==e.sig){d.cur=null;d.stale=true;putData(e.id,d)}else if(d.cur&&d.cur.end&&Date.now()>=d.cur.end)finish(e,d.cur)}
+const pct=a=>a.total?100*a.score/a.total:0;
+const grade=a=>a.total?num(a.score)+' / '+num(a.total)+' ('+pct(a).toFixed(1)+'%)':'Not auto-graded';
+const fmt=ms=>{const s=Math.max(0,Math.floor(ms/1000));return[s/3600,s/60%60,s%60].map(x=>String(Math.floor(x)).padStart(2,'0')).join(':')};
+const when=t=>new Date(t).toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
+
+/* ---------- page frame ---------- */
+const initials=n=>n.split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase();
+const themeName=()=>({light:'Light',dark:'Dark'}[store.get('pcx:theme')]||'Automatic');
+function applyTheme(){const t=store.get('pcx:theme');if(t)document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}
+function frame(){
+ document.body.classList.toggle('onlogin',!me);
+ $('#top').innerHTML=`<a class="brand" href="#/"><span class="mark">${esc(SITE.mark)}</span>${esc(SITE.name)}</a>`+(me?
+ `<button class="user" data-act="menu" aria-haspopup="true" aria-expanded="${menuOpen}"><span class="nm">${esc(me.name)}</span><span class="ava">${esc(initials(me.name))}</span><span aria-hidden="true">▾</span></button>
+ <div class="menu" ${menuOpen?'':'hidden'}><div class="who">${esc(me.name)}<br>${me.guest?'Guest mode · no results access':esc(me.id)+(me.section?' · Section '+esc(me.section):'')}</div><a href="#/">Dashboard</a>${me.guest?'':'<a href="#/results">Exam results</a>'}<a href="#/notes">Notes</a><button data-act="theme">Theme: ${themeName()}</button><button data-act="logout">${me.guest?'Log in as a student':'Log out'}</button></div>`
+ :`<button class="btn line" data-act="theme">Theme: ${themeName()}</button>`);
+ $('#foot').innerHTML=(me?`${me.guest?'You are browsing as <b>Guest</b> (<button data-act="logout">Log in as a student</button>)':`You are logged in as <b>${esc(me.name)}</b> (<button data-act="logout">Log out</button>)`}<br>`:'')+esc(SITE.footer);
+}
+function head(title,crumbs){return`<div class="box"><h1>${esc(title)}</h1><nav class="crumbs" aria-label="Breadcrumb">${crumbs.map(c=>c[1]?`<a href="${c[1]}">${esc(c[0])}</a>`:`<span>${esc(c[0])}</span>`).join('')}</nav></div>`+(storageOK&&!saveFailed?'':'<div class="notice">This browser is not saving progress. Finish your exam without closing or reloading the page.</div>')}
+/* ---------- results password gate ---------- */
+const rlKey=pw=>{let k=sha256('rlock1|'+RESULTS_LOCK.salt+'|'+pw.trim().toLowerCase());for(let i=0;i<RESULTS_LOCK.rounds;i++)k=sha256(k);return k};
+const rlOn=()=>!!(RESULTS_LOCK&&RESULTS_LOCK.hash);
+const rlOpen=()=>{if(!rlOn())return true;let v=mem['pcx:rl'];try{v=v||sessionStorage.getItem('pcx:rl')}catch(e){}return v===RESULTS_LOCK.hash};
+const rlSet=v=>{if(v)mem['pcx:rl']=v;else delete mem['pcx:rl'];try{v?sessionStorage.setItem('pcx:rl',v):sessionStorage.removeItem('pcx:rl')}catch(e){}};
+function resultsLockPage(){
+ paint(head('Exam results',[['Dashboard','#/'],['Exam results']])+`<div class="layout">${side('results')}<section class="box"><h2>🔒 Exam results</h2>
+ <p>Exam results are locked. Enter the results password to open them.</p>
+ <form id="rf" novalidate><label for="rpw" style="font-weight:500">Results password</label>
+ <input class="ctl" id="rpw" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="display:block;width:100%;max-width:360px;margin:6px 0 10px" required>
+ <p class="err" id="rerr" role="alert" hidden></p><button class="btn pri" type="submit">Unlock results</button></form>
+ <div class="actions" style="margin-top:18px"><a class="btn" href="#/">Back to my exams</a></div></section></div>`);
+ $('#rf').addEventListener('submit',ev=>{
+  ev.preventDefault();const v=$('#rpw').value,er=$('#rerr'),btn=ev.target.querySelector('button');
+  if(!v.trim()){er.textContent='Enter the results password.';er.hidden=false;return}
+  btn.disabled=true;btn.textContent='Checking…';er.hidden=true;
+  setTimeout(()=>{
+   const k=rlKey(v);
+   if(k===RESULTS_LOCK.hash){rlSet(k);route()}
+   else{btn.disabled=false;btn.textContent='Unlock results';er.textContent='Wrong password. Check it and try again.';er.hidden=false;$('#rpw').select()}
+  },30);
+ });
+}
+function resultsPage(){
+ const sheets=RESULTS.slice().reverse(),k=sheets.length?resultKey(me.id):null;
+ const card=r=>{const d=readResult(r,k);
+  const body=!d?'<p>Your ID is not on this result sheet.</p>':d.m===null?'<p>No mark is entered for your ID on this sheet. Contact your coordinator.</p>':`<div class="big">${esc(num(d.m))}${r.outOf?` <span class="of">out of ${esc(r.outOf)}</span>`:''}</div>`;
+  return`<div class="result"><b>${esc(r.title)}</b><small>${esc(r.group||'')}</small>${body}</div>`};
+ paint(head('Exam results',[['Dashboard','#/'],['Exam results']])+`<div class="layout">${side('results')}<section class="box" id="rpage"><h2>My exam results</h2>${sheets.length?sheets.map(card).join(''):'<p class="count">No results have been published yet.</p>'}<p class="count">${esc(me.name)} · ${esc(me.id)}</p><div class="actions"><a class="btn" href="#/">Back to my exams</a>${rlOn()?'<button class="btn line" data-act="rlock">Lock results</button>':''}</div></section></div>`);
+}
+/* ---------- notes ---------- */
+/* ---------- exams and notes are separate files on this site ---------- */
+const FILE_RE=/^(ex|nt)[-_. ]+(.+?)\.html?$/i;
+const NOTES=[],noteById={};
+let catalogReady=false,catalogErr='',catalogBusy=false;
+async function cachePut(u,t){try{if(window.caches){const c=await caches.open('pcx-files-v1');await c.put(u,new Response(t,{headers:{'content-type':'text/plain'}}))}}catch(e){}}
+async function cacheGet(u){try{if(window.caches){const c=await caches.open('pcx-files-v1');const r=await c.match(u);if(r)return await r.text()}}catch(e){}return null}
+/* online: always the newest file (and keep a copy); offline: the saved copy */
+async function fetchText(u){
+ try{const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw new Error(r.status);const t=await r.text();cachePut(u,t);return t}
+ catch(e){const c=await cacheGet(u);if(c!==null)return c;throw e}
+}
+const courseOf=f=>{let c=f.match(FILE_RE)[2].trim();if(!/\s/.test(c))c=c.replace(/_/g,' ');return c};
+async function loadCatalog(){
+ if(catalogBusy)return;catalogBusy=true;catalogErr='';
+ try{
+  let raw,names;
+  try{raw=await fetchText('files.json')}catch(e){throw new Error('The list of exams and notes (files.json) could not be loaded. Check your internet connection and try again.')}
+  /* forgiving: if files.json has a small typing mistake (missing bracket, extra comma), read the quoted file names anyway */
+  try{names=JSON.parse(raw)}catch(e){names=[...raw.matchAll(/["']([^"'\n]+?\.html?)["']/gi)].map(m=>m[1])}
+  if(!Array.isArray(names))throw new Error('files.json must be a list of file names.');
+  const files=names.map(n=>String(n).trim()).filter(n=>FILE_RE.test(n));
+  const exFiles=files.filter(f=>/^ex/i.test(f));
+  const texts=await Promise.all(exFiles.map(f=>fetchText(encodeURIComponent(f)).catch(()=>null)));
+  const pre=[];EXAMS.length=0;NOTES.length=0;
+  exFiles.forEach((f,i)=>{
+   if(texts[i]===null){pre.push('The exam file "'+f+'" could not be loaded.');return}
+   const course=courseOf(f),add=x=>{if(x&&typeof x==='object'){x.course=course;EXAMS.push(x)}};
+   [...texts[i].matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].forEach(m=>{try{new Function('addExam',m[1])(add)}catch(e){pre.push('The exam file "'+f+'" has a mistake: '+e.message)}});
+  });
+  const used={};
+  files.filter(f=>/^nt/i.test(f)).forEach(f=>{
+   const c=courseOf(f);let id=c.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'note';
+   if(used[id])id+='-'+(++used[id]);else used[id]=1;
+   const n={id,title:c,file:f};NOTES.push(n);noteById[id]=n;
+  });
+  Object.keys(noteById).forEach(k=>{if(!NOTES.includes(noteById[k]))delete noteById[k]});
+  LIST.length=0;Object.keys(byId).forEach(k=>delete byId[k]);problems.length=0;pre.forEach(p=>problems.push(p));
+  ingestExams();reopenUnlocked();
+  catalogReady=true;
+ }catch(e){catalogErr=e.message||'Could not load the exams.'}
+ catalogBusy=false;
+ if(me)route();
+}
+function loadingPage(){
+ paint(`<div class="box" style="max-width:520px;margin:6vh auto 0">${catalogErr?`<h2>Could not load</h2><p>${esc(catalogErr)}</p><button class="btn pri" data-act="reload">Try again</button>`:'<h2>Loading…</h2><p>Loading exams and notes.</p>'}</div>`);
+}
+const ndash={q:'',sort:'order',layout:'card'};
+function notesPage(){
+ paint(head('Notes',[['Dashboard','#/'],['Notes']])+`<div class="layout">${side('notes')}<section class="box"><h2>Lecture notes</h2><div class="tools">
+ <input class="ctl" id="nq" type="search" placeholder="Search" aria-label="Search notes">
+ <select class="ctl" id="nso" aria-label="Sort"><option value="order">Sort by course order</option><option value="name">Sort by name</option></select>
+ <select class="ctl" id="nla" aria-label="View"><option value="card">Card</option><option value="list">List</option></select></div><div id="ncards"></div></section></div>`);
+ $('#nq').value=ndash.q;$('#nso').value=ndash.sort;$('#nla').value=ndash.layout;
+ const draw=()=>{
+  let l=NOTES.filter(n=>n.title.toLowerCase().includes(ndash.q.toLowerCase()));
+  if(ndash.sort==='name')l=l.slice().sort((a,b)=>a.title.localeCompare(b.title));
+  $('#ncards').innerHTML=l.length?`<div class="cards ${ndash.layout==='list'?'list':''}">`+l.map(n=>`<div class="course" role="link" tabindex="0" data-go="#/note/${encodeURIComponent(n.id)}"><div class="art" style="--h:${parseInt(sha256(n.id).slice(0,4),16)%360}"></div><div class="body"><span class="t">${esc(n.title)}</span><small>Lecture notes</small></div><div class="prog">Open note</div></div>`).join('')+'</div>':'<p>'+(NOTES.length?'No notes match.':'No notes have been added yet.')+'</p>';
+ };
+ [['#nq','q'],['#nso','sort'],['#nla','layout']].forEach(([s,k])=>$(s).addEventListener('input',ev=>{ndash[k]=ev.target.value;draw()}));
+ draw();
+}
+/* ---------- note fonts: saved on the first online visit so notes look the same offline ---------- */
+const FONT_CSS_URL='https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Caveat:wght@600&display=swap';
+async function cacheFonts(){
+ try{
+  if(!navigator.onLine||store.get('pcx:fontcss'))return;
+  const css=await(await fetch(FONT_CSS_URL)).text();
+  const blocks=css.split('/*').slice(1).filter(b=>/^\s*latin\s*\*\//.test(b)).map(b=>b.slice(b.indexOf('*/')+2));
+  let out='';
+  for(const b of blocks){let t=b;
+   for(const m of b.matchAll(/url\((https:[^)]+)\)/g)){
+    const u=new Uint8Array(await(await fetch(m[1])).arrayBuffer());let bin='';
+    for(let i=0;i<u.length;i+=8192)bin+=String.fromCharCode.apply(null,u.subarray(i,i+8192));
+    t=t.split(m[1]).join('data:font/woff2;base64,'+btoa(bin));
+   }
+   out+=t;
+  }
+  if(out.includes('data:font'))store.set('pcx:fontcss',out);
+ }catch(e){}
+}
+window.addEventListener('online',cacheFonts);
+function noteHtml(h0){
+ let h=h0.split(',cursive').join(",'Segoe Print','Bradley Hand','Chalkboard SE','Comic Sans MS',system-ui,sans-serif");
+ const c=store.get('pcx:fontcss');
+ if(c)h=h.replace('</head>',()=>'<style>'+c+'</style></head>');
+ return h;
+}
+let noteUrl=null,noteTok=0;
+async function notePage(n){
+ const tok=++noteTok;
+ if(noteUrl){try{URL.revokeObjectURL(noteUrl)}catch(e){}noteUrl=null}
+ paint(head(n.title,[['Dashboard','#/'],['Notes','#/notes'],[n.title]])+`<div class="layout">${side('notes')}<section class="box"><div class="nbar"><h2 style="margin:0">${esc(n.title)}</h2><div class="actions"><a class="btn" href="#/notes">Back to notes</a><a class="btn line" id="nfull" target="_blank" rel="noopener" style="display:none">Open full screen</a></div></div><p id="nmsg">Loading note…</p><iframe class="nframe" id="nfr" title="${esc(n.title)}" sandbox style="display:none"></iframe></section></div>`);
+ try{
+  const h=noteHtml(await fetchText(encodeURIComponent(n.file)));
+  if(tok!==noteTok||!$('#nfr'))return;
+  try{noteUrl=URL.createObjectURL(new Blob([h],{type:'text/html'}))}catch(e){}
+  const fr=$('#nfr');fr.srcdoc=h;fr.style.display='';$('#nmsg').hidden=true;
+  const a=$('#nfull');if(a&&noteUrl){a.href=noteUrl;a.style.display=''}
+ }catch(e){if(tok===noteTok&&$('#nmsg'))$('#nmsg').textContent='This note could not be loaded. Check your internet connection and try again.'}
+}
+function side(active){
+ const open=window.innerWidth>760;
+ return`<aside class="side soft"><details ${open?'open':''}><summary>Navigation</summary><ul><li><a href="#/" class="${active?'':'on'}">Dashboard</a></li>${me&&me.guest?'':`<li><a href="#/results" class="${active==='results'?'on':''}">Exam results</a></li>`}<li><a href="#/notes" class="${active==='notes'?'on':''}">Notes</a></li><li><b>My exams</b><ul>${LIST.map(e=>`<li><a href="#/exam/${encodeURIComponent(e.id)}" class="${active===e.id?'on':''}">${esc(e.title)}</a></li>`).join('')}</ul></li></ul></details></aside>`;
+}
+const paint=h=>{$('#main').innerHTML=h};
+
+/* ---------- login page ---------- */
+function loginPage(){
+ paint(`<div class="loginbg" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="login"><form class="box" id="lf" novalidate><div class="center"><div class="mark">${esc(SITE.mark)}</div><h1>${esc(SITE.name)}</h1><p class="hint">${esc(SITE.subtitle)}</p></div>
+ <label>Student ID<input class="ctl" id="sid" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="BDU1800000" required></label>
+ <label>Your name<input class="ctl" id="snm" autocomplete="name" autocapitalize="words" spellcheck="false" placeholder="First name and father's name" required></label>
+ <p class="err" id="lerr" role="alert" hidden></p><button class="btn pri" type="submit">Log in</button>
+ <div class="or">or</div><button class="btn line" type="button" data-act="guest">Continue as guest</button><p class="hint">Guests can take exams and read notes, but cannot see exam results.</p>
+ <p class="hint">Only students on the class list can log in. Spell your name the way it appears on the list.</p></form></div>`);
+ $('#lf').addEventListener('submit',ev=>{
+  ev.preventDefault();const id=$('#sid').value,nm=$('#snm').value,er=$('#lerr');
+  const fail=t=>{er.textContent=t;er.hidden=false};
+  if(!id.trim()||!nm.trim())return fail('Enter both your student ID and your name.');
+  const s=findStudent(id,nm);
+  if(!s)return fail("That ID and name don't match the class list. Check both and try again.");
+  me=s;store.set('pcx:session',{id:s.id,name:s.key});
+  if(location.hash&&location.hash!=='#/')route();else{location.hash='#/';route()}
+ });
+}
+
+/* ---------- dashboard ---------- */
+function status(e){
+ if(e.isLocked){const d=data(e.id);return{k:d.cur?'progress':d.history.length?'done':'new',p:0,t:'🔒 Locked · password required'}}
+ expire(e);const d=data(e.id);
+ if(d.cur){const n=listFor(e,d.cur.sub),a=n.filter((q,i)=>answered(q,d.cur.ans[i])).length;return{k:'progress',p:Math.floor(100*a/n.length),t:'In progress · '+a+' of '+n.length+' answered'}}
+ if(d.history.length){const full=d.history.filter(a=>a.sub==='ALL'&&!a.practice&&a.total),best=full.length?Math.max(...full.map(pct)):null;return{k:'done',p:100,t:d.history.length+' attempt'+(d.history.length>1?'s':'')+(best===null?'':' · best '+best.toFixed(1)+'%')}}
+ return{k:'new',p:0,t:'Not started'};
+}
+function dashboard(){
+ paint(head('My exams',[['Dashboard','#/'],['My exams']])+problems.map(p=>`<div class="notice">${esc(p)}</div>`).join('')+(me.guest?'<div class="notice">You are using guest mode. You can take exams and read notes, but exam results are not available, and your progress is saved on this device only.</div>':'')+
+ `<div class="layout">${side('')}<section class="box"><h2>Welcome, ${esc(me.name.split(' ')[0])}</h2><div class="tools">
+ <select class="ctl" id="dfi" aria-label="Filter"><option value="all">All</option><option value="new">Not started</option><option value="progress">In progress</option><option value="done">Finished</option></select>
+ <input class="ctl" id="dq" type="search" placeholder="Search" aria-label="Search exams">
+ <select class="ctl" id="dso" aria-label="Sort"><option value="order">Sort by newest</option><option value="name">Sort by name</option></select>
+ <select class="ctl" id="dla" aria-label="View"><option value="card">Card</option><option value="list">List</option></select></div><div id="cards"></div></section></div>`);
+ $('#dfi').value=dash.filter;$('#dq').value=dash.q;$('#dso').value=dash.sort;$('#dla').value=dash.layout;
+ const draw=()=>{
+  let l=LIST.map(e=>({e,s:status(e)})).reverse().filter(x=>(dash.filter==='all'||x.s.k===dash.filter)&&(x.e.title+' '+x.e.course).toLowerCase().includes(dash.q.toLowerCase()));
+  if(dash.sort==='name')l.sort((a,b)=>a.e.title.localeCompare(b.e.title));
+  $('#cards').innerHTML=l.length?`<div class="cards ${dash.layout==='list'?'list':''}">`+l.map(({e,s})=>`<div class="course" role="link" tabindex="0" data-go="#/exam/${encodeURIComponent(e.id)}"><div class="art" style="--h:${parseInt(sha256(e.id).slice(0,4),16)%360}"></div><div class="body"><span class="t">${esc(e.title)}</span><small>${esc(e.course)}</small><small>${e.count||e.questions.length} questions · ${e.duration?e.duration+' min':'no time limit'}</small></div><div class="prog">${esc(s.t)}<div class="meter"><i style="width:${s.p}%"></i></div></div></div>`).join('')+'</div>':'<p>No exams match.</p>';
+ };
+ [['#dfi','filter'],['#dq','q'],['#dso','sort'],['#dla','layout']].forEach(([s,k])=>$(s).addEventListener('input',ev=>{dash[k]=ev.target.value;draw()}));
+ draw();
+}
+
+/* ---------- lock page ---------- */
+function lockPage(e){
+ paint(head(e.course||e.title,[['Dashboard','#/'],['My exams','#/'],[e.title]])+`<div class="layout">${side(e.id)}<section class="box"><h2>🔒 ${esc(e.title)}</h2>
+ <p>This exam is locked. Enter the exam password to open it.</p>
+ <form id="pf" novalidate><label for="pw" style="font-weight:500">Exam password</label>
+ <input class="ctl" id="pw" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="display:block;width:100%;max-width:360px;margin:6px 0 10px" required>
+ <p class="err" id="perr" role="alert" hidden></p><button class="btn pri" type="submit">Unlock exam</button></form>
+ <div class="actions" style="margin-top:18px"><a class="btn" href="#/">Back to my exams</a></div></section></div>`);
+ $('#pf').addEventListener('submit',ev=>{
+  ev.preventDefault();const v=$('#pw').value,er=$('#perr'),btn=ev.target.querySelector('button');
+  if(!v.trim()){er.textContent='Enter the exam password.';er.hidden=false;return}
+  btn.disabled=true;btn.textContent='Checking…';er.hidden=true;
+  setTimeout(()=>{
+   if(unlockExam(e,v)){pwSet(e.id,v);route()}
+   else{btn.disabled=false;btn.textContent='Unlock exam';er.textContent='Wrong password. Check it and try again.';er.hidden=false;$('#pw').select()}
+  },30);
+ });
+}
+
+/* ---------- exam page (start, resume, attempts) ---------- */
+function attemptCard(e,a){
+ const part=a.sub==='ALL'?'Full exam':e.sections[a.sub]||a.sub;
+ const rows=[['Status',a.timeUp?'Finished (time up)':'Finished'],['Part',part],['Mode',a.practice?'Practice':'Exam'],['Started',when(a.start)],['Completed',when(a.finish)],['Duration',fmt(a.used)],['Grade',grade(a)]];
+ return`<div class="att"><h3>Attempt ${a.n}</h3><table>${rows.map(r=>`<tr><th>${r[0]}</th><td>${esc(r[1])}</td></tr>`).join('')}</table><div class="foot">${a.sig===e.sig&&a.ans?`<a href="#/result/${encodeURIComponent(e.id)}/${a.n}">Review</a>`:'<span class="count">Review not available (questions changed or answers cleared)</span>'}</div></div>`;
+}
+function examPage(e){
+ expire(e);const d=data(e.id),h=d.history,cur=d.cur;
+ const full=h.filter(a=>a.sub==='ALL'&&!a.practice&&a.total&&a.sig===e.sig),best=full.length?full.reduce((a,b)=>pct(b)>pct(a)?b:a):null;
+ const total=e.questions.reduce((a,q)=>a+q.marks,0),left=e.maxAttempts?e.maxAttempts-h.length:Infinity;
+ const pref=store.get('pcx:layout')||'page';
+ const form=`<div class="opts">
+ <label>Part<select class="ctl" id="sub"><option value="ALL">Full exam (${e.questions.length})</option>${e.order.filter(s=>listFor(e,s).length).map(s=>`<option value="${esc(s)}">${esc(e.sections[s])} (${listFor(e,s).length})</option>`).join('')}</select></label>
+ <label>Mode<select class="ctl" id="md"><option value="0">Exam mode (answers at the end)</option>${e.allowPractice?'<option value="1">Practice mode (instant feedback)</option>':''}</select></label>
+ <label>Time limit in minutes (0 = none)<input class="ctl" id="mins" type="number" inputmode="numeric" min="0" value="${+e.duration||0}" ${e.allowTimeChange?'':'disabled'}></label>
+ <label>Layout<select class="ctl" id="lay"><option value="page" ${pref==='page'?'selected':''}>One question per page</option><option value="list" ${pref==='list'?'selected':''}>All questions on one page</option></select></label></div>`;
+ let action;
+ if(left<=0&&!cur)action='<p class="center">No more attempts.</p>';
+ else if(cur&&!askNew){
+  const n=listFor(e,cur.sub);
+  action=`<div class="msg"><b>Saved progress found</b><br>${n.filter((q,i)=>answered(q,cur.ans[i])).length} of ${n.length} answered, ${Object.keys(cur.flags).length} flagged.${cur.end?' The timer is still running.':''}</div><div class="actions center"><a class="btn pri" href="#/attempt/${encodeURIComponent(e.id)}">Resume exam</a>${left>1?'<button class="btn" data-act="asknew">Start a new attempt</button>':''}</div>`;
+ }else{
+  action=(cur?'<div class="msg"><b>Starting a new attempt deletes your unfinished one.</b></div>':'')+form+`<div class="actions center"><button class="btn pri" data-act="start">Start exam</button>${cur?'<button class="btn" data-act="keep">Keep my unfinished attempt</button>':''}</div>`;
+ }
+ paint(head(e.course||e.title,[['Dashboard','#/'],['My exams','#/'],[e.title]])+`<div class="layout">${side(e.id)}<section class="box"><h2>${esc(e.title)}</h2>
+ <div class="soft">${e.description?`<p style="margin-top:0">${rich(e.description)}</p>`:''}<b>Exam structure</b><ul>${e.order.filter(s=>listFor(e,s).length).map(s=>`<li>${esc(e.sections[s])}: ${listFor(e,s).length} questions</li>`).join('')}</ul>
+ <b>Instructions</b><ul>${e.instructions.map(t=>`<li>${rich(t)}</li>`).join('')}<li>Flag any question to come back to it later.</li><li>Use the question map and the Flagged / Unanswered filters to check your work.</li><li>The exam submits automatically when the time ends.</li></ul></div>
+ <p class="facts center" style="margin-top:14px">Questions: <b>${e.questions.length}</b> · Total marks: <b>${num(total)}</b></p>
+ <p class="facts center">Time limit: <b>${e.duration?e.duration+' minutes':'none'}</b> · Attempts allowed: <b>${e.maxAttempts||'unlimited'}</b> · Grading method: <b>highest grade</b></p>
+ ${d.stale?'<div class="notice">The questions in this exam were updated, so your unfinished attempt was cleared.</div>':''}${action}
+ <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+ <h2>Highest grade: ${best?esc(grade(best)):'none yet'}</h2><p class="count">Counts full-exam attempts in exam mode.</p>
+ ${h.length?`<h2>Your attempts</h2><div class="attempts">${h.slice().reverse().map(a=>attemptCard(e,a)).join('')}</div>`:''}
+ <div class="actions center" style="margin-top:18px"><a class="btn" href="#/">Back to my exams</a></div></section></div>`);
+}
+function start(){
+ const d=data(exam.id),sub=$('#sub').value,m=exam.allowTimeChange?Math.max(0,+$('#mins').value||0):exam.duration,now=Date.now();
+ if(exam.maxAttempts&&d.history.length>=exam.maxAttempts)return;
+ store.set('pcx:layout',$('#lay').value);
+ d.cur={n:d.history.length+1,sig:exam.sig,sub,practice:exam.allowPractice&&$('#md').value==='1',start:now,end:m>0?now+m*60000:0,ans:{},flags:{},checked:{},at:0,done:false};
+ delete d.stale;putData(exam.id,d);askNew=false;location.hash='#/attempt/'+encodeURIComponent(exam.id);
+}
+
+/* ---------- question card (used for attempt and review) ---------- */
+const FLAG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 22V3M5 4h13l-2.5 4.5L18 13H5"/></svg>';
+function card(q,i,a,review){
+ const v=a.ans[i],shown=review||!!(a.practice&&a.checked[i]),flagged=!!a.flags[i],c=correct(q,v),dis=shown?'disabled':'';
+ let body='';
+ if(q.type==='single'||q.type==='multi'){
+  const multi=q.type==='multi';
+  body=(multi?'<p class="count">Select all that apply.</p>':'')+q.o.map((o,j)=>{
+   const on=multi?!!(v&&v.includes(j)):v===j,right=multi?q.a.includes(j):q.a===j;
+   const cls=shown?(right?'ok':on?'bad':''):(on?'sel':'');
+   const tag=shown?(on?'your answer':'')+(right?(on?' ✓':'correct answer'):on?' ✗':''):'';
+   return`<label class="o ${cls}"><input type="${multi?'checkbox':'radio'}" name="q${i}" data-i="${i}" value="${j}" ${on?'checked':''} ${dis}><span><b>${LETTER(j)}.</b> ${rich(o)}</span>${tag?`<span class="tag">${tag}</span>`:''}</label>`}).join('');
+ }else if(q.type==='short')body=`<input class="text ${shown?(c?'ok':'bad'):''}" data-i="${i}" value="${esc(v||'')}" placeholder="Type your answer" aria-label="Your answer" autocomplete="off" ${dis}>`;
+ else if(q.type==='essay')body=`<textarea class="text" rows="5" data-i="${i}" placeholder="Write your answer" aria-label="Your answer" ${dis}>${esc(v||'')}</textarea>`;
+ else{
+  const choices=Array.from(new Set(q.pairs.map(p=>p[1]).concat(q.extra||[]))).sort();
+  body=q.pairs.map((p,k)=>{const pickd=(v||[])[k]||'',ok=pickd===p[1];return`<div class="match ${shown?(ok?'ok':'bad'):''}"><span>${rich(p[0])}</span><select class="ctl" data-i="${i}" data-k="${k}" aria-label="Match for ${esc(p[0])}" ${dis}><option value="">Choose…</option>${choices.map(x=>`<option ${x===pickd?'selected':''}>${esc(x)}</option>`).join('')}</select>${shown&&!ok?`<small>Correct: ${rich(p[1])}</small>`:''}</div>`}).join('');
+ }
+ const needCheck=a.practice&&!shown&&!review&&(q.type!=='single');
+ let feed='';
+ if(shown){
+  const lead=c===null?'Not auto-graded. ':c?'Correct. ':(answered(q,v)?'':'Not answered. ')+'Answer: '+answerText(q)+'. ';
+  feed=`<div class="feed" role="status"><b>${esc(lead)}</b>${rich(q.e||'')}</div>`;
+ }
+ return`<article class="que ${flagged?'fl':''}" id="q${i}" data-s="${esc(q.s)}"><div class="info"><h3>Question <b>${i+1}</b></h3><div class="st">${esc(stateText(q,v,shown,c))}</div><div class="mk">${shown&&c!==null?'Mark '+(c?q.marks:0).toFixed(2)+' out of ':'Marked out of '}${q.marks.toFixed(2)}</div>${review?(flagged?`<div class="flag">${FLAG}<span>Flagged</span></div>`:''):`<button class="flag" data-act="flag" data-i="${i}" aria-pressed="${flagged}">${FLAG}<span>${flagged?'Remove flag':'Flag question'}</span></button>`}</div>
+ <div class="form ${shown?'locked':''}">${q.img?`<img class="qimg" src="${esc(q.img)}" alt="Figure for question ${i+1}">`:''}<div class="qtext">${rich(q.q)}</div>${body}${needCheck?`<button class="btn check" data-act="check" data-i="${i}">Check</button>`:''}${feed}</div></article>`;
+}
+function stateText(q,v,shown,c){return shown?(c===null?'Complete':c?'Correct':answered(q,v)?'Incorrect':'Not answered'):(answered(q,v)?'Answer saved':'Not yet answered')}
+
+/* ---------- attempt ---------- */
+const layout=()=>store.get('pcx:layout')||'page';
+const inView=i=>view==='all'||(view==='flag'&&!!att.flags[i])||(view==='un'&&!answered(qs[i],att.ans[i]));
+const matching=()=>qs.map((q,i)=>i).filter(inView);
+function palClass(i){
+ const q=qs[i],v=att.ans[i];let c='pb';
+ if(att.practice&&att.checked[i]){const r=correct(q,v);c+=r===null?' an':r?' ok':' bad'}else if(answered(q,v))c+=' an';
+ if(att.flags[i])c+=' fl';if(layout()==='page'&&att.at===i)c+=' cur';return c;
+}
+function attemptPage(){
+ const paged=layout()==='page';
+ let body='';
+ if(paged){
+  const m=matching();
+  if(!inView(att.at)&&!att.keep){if(m.length)att.at=m.find(i=>i>att.at)??m[0]}
+  if(!m.length&&!att.keep)body='<div class="box">Nothing in this list.</div>';
+  else{
+   const i=att.at,prev=m.filter(k=>k<i).pop(),next=m.find(k=>k>i),q=qs[i];
+   body=`<h2 class="sec">${esc(exam.sections[q.s])}</h2>`+card(q,i,att)+`<div class="pager"><button class="btn" data-act="go" data-i="${prev}" ${prev===undefined?'disabled':''}>Previous page</button>${next===undefined?'<button class="btn pri" data-act="submit">Finish attempt</button>':`<button class="btn pri" data-act="go" data-i="${next}">Next page</button>`}</div>`;
+  }
+ }else{
+  let last=null;
+  body=qs.map((q,i)=>{let h='';if(q.s!==last){h=`<h2 class="sec" data-sec>${esc(exam.sections[q.s])}</h2>`;last=q.s}return h+card(q,i,att)}).join('')+'<div class="box" id="empty" hidden>Nothing in this list.</div><div class="pager"><span></span><button class="btn pri" data-act="submit">Submit exam</button></div>';
+ }
+ paint(`<div class="actions" style="margin-bottom:10px"><a class="btn" href="#/exam/${encodeURIComponent(exam.id)}">Back</a></div>
+ <div class="bar"><div class="row"><span class="timer" id="tm" aria-label="${att.end?'Time left':'Time used'}"></span><span class="count" id="pg"></span><span class="actions"><button class="btn" data-act="map" aria-expanded="${palOpen}">▦ Map</button><button class="btn pri" data-act="submit">Submit</button></span></div>
+ <div class="chips">${[['all','All'],['flag','Flagged'],['un','Unanswered']].map(c=>`<button class="chip ${view===c[0]?'on':''}" data-act="view" data-v="${c[0]}">${c[1]}${c[0]==='flag'?' <span id="fc"></span>':''}</button>`).join('')}<button class="chip" data-act="layout">${paged?'Show all questions':'One per page'}</button></div>
+ <div class="pal" id="pal" ${palOpen?'':'hidden'}>${qs.map((q,i)=>`<button class="${palClass(i)}" data-act="go" data-i="${i}" id="pb${i}" aria-label="Question ${i+1}${att.flags[i]?', flagged':''}">${i+1}</button>`).join('')}</div></div>
+ <div id="msg">${askSubmit?submitBox():''}</div>${body}`);
+ if(!paged)applyListView();
+ progress();tick();
+}
+function applyListView(){
+ const shown=new Set(matching());
+ qs.forEach((q,i)=>{const e=$('#q'+i);if(e)e.hidden=!shown.has(i)});
+ $$('h2[data-sec]').forEach(h=>h.hidden=view!=='all');
+ const n=$('#empty');if(n)n.hidden=shown.size>0;
+}
+function progress(){
+ const a=qs.filter((q,i)=>answered(q,att.ans[i])).length;
+ if($('#pg'))$('#pg').textContent=a+'/'+qs.length+' answered';
+ if($('#fc'))$('#fc').textContent=Object.keys(att.flags).length;
+}
+/* redraw one question without moving the page */
+function refresh(i){
+ const e=$('#q'+i);if(e){const hidden=e.hidden;e.outerHTML=card(qs[i],i,att);$('#q'+i).hidden=hidden}
+ const p=$('#pb'+i);if(p)p.className=palClass(i);progress();
+}
+function go(i){
+ askSubmit=false;
+ if(layout()==='page'){att.at=i;att.keep=!inView(i);palOpen=false;saveAttempt();attemptPage();window.scrollTo({top:0,behavior:'instant'})}
+ else{view='all';att.at=i;palOpen=false;attemptPage();const e=$('#q'+i);if(e)e.scrollIntoView({block:'start'})}
+}
+function submitBox(){
+ const un=qs.filter((q,i)=>!answered(q,att.ans[i])).length,fl=Object.keys(att.flags).length;
+ return`<div class="msg" role="alert"><b>Before you submit</b><br>${un} unanswered · ${fl} flagged<div class="chips"><button class="btn warn" data-act="rflag">Review flagged</button><button class="btn line" data-act="run">Review unanswered</button><button class="btn pri" data-act="force">Submit anyway</button><button class="btn" data-act="close">Close</button></div></div>`;
+}
+function submit(force){
+ if(!att||att.done)return;
+ const un=qs.some((q,i)=>!answered(q,att.ans[i])),fl=Object.keys(att.flags).length;
+ if(!force&&(un||fl)){askSubmit=true;$('#msg').innerHTML=submitBox();window.scrollTo(0,0);return}
+ clearInterval(timer);delete att.keep;const n=finish(exam,att);att=null;askSubmit=false;
+ location.replace('#/result/'+encodeURIComponent(exam.id)+'/'+n);
+}
+function tick(){
+ if(!att||att.done)return;const now=Date.now(),e=$('#tm');
+ if(att.end&&now>=att.end){submit(true);return}
+ if(e){e.textContent=att.end?fmt(att.end-now+999):fmt(now-att.start);e.classList.toggle('low',!!att.end&&att.end-now<=300000)}
+}
+function setAnswer(el){
+ const i=+el.dataset.i,q=qs[i];if(!att||(att.practice&&att.checked[i]))return;
+ if(q.type==='single')att.ans[i]=+el.value;
+ else if(q.type==='multi'){const s=new Set(att.ans[i]||[]);el.checked?s.add(+el.value):s.delete(+el.value);if(s.size)att.ans[i]=Array.from(s).sort((a,b)=>a-b);else delete att.ans[i]}
+ else if(q.type==='match'){const v=(att.ans[i]||[]).slice();v[+el.dataset.k]=el.value;if(v.some(x=>x))att.ans[i]=v;else delete att.ans[i]}
+ else{if(el.value.trim())att.ans[i]=el.value;else delete att.ans[i]}
+ if(q.type==='single'){
+  if(att.practice)att.checked[i]=1;
+  saveAttempt();refresh(i);
+  const f=$(`#q${i} input[value="${el.value}"]`);if(f&&!f.disabled)f.focus({preventScroll:true});
+  if(view==='un'&&layout()==='list')applyListView();
+ }else{
+  saveAttempt();
+  if(q.type==='multi')el.closest('.o').classList.toggle('sel',el.checked);
+  const st=$(`#q${i} .st`);if(st)st.textContent=stateText(q,att.ans[i],false);
+  const p=$('#pb'+i);if(p)p.className=palClass(i);progress();
+ }
+}
+
+/* ---------- result and review ---------- */
+function resultPage(e,a){
+ const list=listFor(e,a.sub),fl=Object.keys(a.flags).length,base=`#/review/${encodeURIComponent(e.id)}/${a.n}/`;
+ paint(head('Result',[['Dashboard','#/'],[e.title,'#/exam/'+encodeURIComponent(e.id)],['Attempt '+a.n]])+`<div class="box"><div class="big">${a.total?num(a.score)+' / '+num(a.total):'Submitted'}</div><p>${a.total?pct(a).toFixed(1)+'% · ':''}time used ${fmt(a.used)}${a.timeUp?' (time up)':''}${list.some(q=>q.type==='essay')?' · written answers are not auto-graded':''}</p>
+ <p class="count">${esc(me.name)} · ${esc(me.id)} · ${esc(when(a.finish))}</p>
+ <table class="scores"><tr><th>Subject</th><th>Score</th><th>%</th></tr>${e.order.filter(s=>a.by[s]).map(s=>`<tr><td>${esc(e.sections[s])}</td><td>${num(a.by[s].c)} / ${num(a.by[s].n)}</td><td>${(100*a.by[s].c/a.by[s].n).toFixed(0)}%</td></tr>`).join('')}</table></div>
+ <div class="box actions"><a class="btn pri" href="${base}all">Review all</a><a class="btn line" href="${base}wrong">Review wrong</a><a class="btn warn" href="${base}flag">Review flagged (${fl})</a><a class="btn" href="#/exam/${encodeURIComponent(e.id)}">Back to start</a></div>`);
+}
+function reviewPage(e,a,f){
+ const list=listFor(e,a.sub),base=`#/review/${encodeURIComponent(e.id)}/${a.n}/`;
+ const pass=(q,i)=>f==='wrong'?correct(q,a.ans[i])===false:f==='flag'?!!a.flags[i]:f==='un'?!answered(q,a.ans[i]):true;
+ let last=null,k=0,h='';
+ list.forEach((q,i)=>{if(!pass(q,i))return;k++;if(q.s!==last){h+=`<h2 class="sec">${esc(e.sections[q.s])}</h2>`;last=q.s}h+=card(q,i,a,true)});
+ paint(`<div class="bar"><div class="row"><b>Review · attempt ${a.n}</b><span class="actions"><a class="btn" href="#/result/${encodeURIComponent(e.id)}/${a.n}">Result</a><a class="btn line" href="#/exam/${encodeURIComponent(e.id)}">Start</a></span></div><div class="chips">${[['all','All'],['wrong','Wrong'],['flag','Flagged'],['un','Unanswered']].map(c=>`<button class="chip ${c[0]===f?'on':''}" data-act="rfilter" data-href="${base}${c[0]}">${c[1]}</button>`).join('')}</div></div>${k?h:'<div class="box">Nothing in this list.</div>'}`);
+}
+
+/* ---------- router ---------- */
+function route(){
+ clearInterval(timer);menuOpen=false;att=null;
+ frame();
+ if(!me){loginPage();return}
+ if(!catalogReady){loadingPage();return}
+ const p=location.hash.replace(/^#\/?/,'').split('/').map(x=>{try{return decodeURIComponent(x)}catch(e){return x}});
+ const e=byId[p[1]];
+ if(p[0]==='results'){if(me.guest){location.replace('#/');return}exam=null;(rlOpen()?resultsPage:resultsLockPage)();window.scrollTo(0,0);return}
+ if(p[0]==='notes'){exam=null;notesPage();window.scrollTo(0,0);return}
+ if(p[0]==='note'){const n=noteById[p[1]];if(!n){location.replace('#/notes');return}exam=null;notePage(n);window.scrollTo(0,0);return}
+ if(p[0]&&!e){location.replace('#/');return}
+ if(e&&e.isLocked){exam=e;lockPage(e);return}
+ if(!p[0]){exam=null;dashboard()}
+ else if(p[0]==='attempt'){
+  exam=e;expire(e);const d=data(e.id);
+  if(!d.cur){location.replace(d.history.length?`#/result/${encodeURIComponent(e.id)}/${d.history.length}`:'#/exam/'+encodeURIComponent(e.id));return}
+  att=d.cur;qs=listFor(e,att.sub);view='all';palOpen=false;askSubmit=false;delete att.keep;
+  attemptPage();if(att){timer=setInterval(tick,500);if(layout()==='list'&&att.at){const x=$('#q'+att.at);if(x)x.scrollIntoView()}}
+ }else if(p[0]==='result'||p[0]==='review'){
+  exam=e;const a=data(e.id).history.find(x=>x.n===+p[2]);
+  if(!a||a.sig!==e.sig||!a.ans){location.replace('#/exam/'+encodeURIComponent(e.id));return}
+  p[0]==='result'?resultPage(e,a):reviewPage(e,a,p[3]||'all');
+ }else{if(exam!==e)askNew=false;exam=e;examPage(e)}
+}
+window.addEventListener('hashchange',()=>{window.scrollTo({top:0,behavior:'instant'});route()});
+
+/* ---------- events ---------- */
+document.addEventListener('click',ev=>{
+ const g=ev.target.closest('[data-go]'),t=ev.target.closest('[data-act]');
+ if(menuOpen&&!(t&&t.dataset.act==='menu')&&!ev.target.closest('.menu')){menuOpen=false;frame()}
+ if(menuOpen&&ev.target.closest('.menu a')){menuOpen=false;frame()}
+ if(g&&!t){ev.preventDefault();location.hash=g.dataset.go;return}
+ if(!t)return;const act=t.dataset.act,i=+t.dataset.i;
+ if(act==='menu'){menuOpen=!menuOpen;frame()}
+ else if(act==='theme'){const c=store.get('pcx:theme'),n=!c?'light':c==='light'?'dark':null;n?store.set('pcx:theme',n):store.del('pcx:theme');applyTheme();frame()}
+ else if(act==='logout'){clearInterval(timer);store.del('pcx:session');rlSet(null);me=null;att=null;exam=null;history.replaceState(null,'',location.pathname+location.search+'#/');route();window.scrollTo(0,0)}
+ else if(act==='guest'){me=GUEST;store.set('pcx:session',{guest:true});if(location.hash&&location.hash!=='#/')route();else{location.hash='#/';route()}}
+ else if(act==='rlock'){rlSet(null);route()}
+ else if(act==='reload'){loadCatalog()}
+ else if(act==='asknew'){askNew=true;examPage(exam)}
+ else if(act==='keep'){askNew=false;examPage(exam)}
+ else if(act==='start')start();
+ else if(act==='rfilter')location.replace(t.dataset.href);
+ else if(!att)return;
+ else if(act==='flag'){att.flags[i]?delete att.flags[i]:att.flags[i]=1;saveAttempt();refresh(i);if(view==='flag'&&layout()==='list')applyListView();const b=$(`#q${i} .flag`);if(b)b.focus({preventScroll:true})}
+ else if(act==='check'){if(!answered(qs[i],att.ans[i])&&qs[i].type!=='essay'){const st=$(`#q${i} .st`);st.textContent='Complete your answer, then press Check';return}att.checked[i]=1;saveAttempt();refresh(i)}
+ else if(act==='go')go(i);
+ else if(act==='map'){palOpen=!palOpen;$('#pal').hidden=!palOpen;t.setAttribute('aria-expanded',palOpen)}
+ else if(act==='view'){view=t.dataset.v;delete att.keep;const m=matching();if(layout()==='page'&&m.length&&view!=='all')att.at=m[0];attemptPage()}
+ else if(act==='layout'){store.set('pcx:layout',layout()==='page'?'list':'page');delete att.keep;attemptPage();if(layout()==='list'){const x=$('#q'+att.at);if(x&&att.at)x.scrollIntoView()}}
+ else if(act==='submit')submit(false);
+ else if(act==='force')submit(true);
+ else if(act==='rflag'||act==='run'){view=act==='rflag'?'flag':'un';askSubmit=false;delete att.keep;const m=matching();if(m.length)att.at=m[0];attemptPage();window.scrollTo(0,0)}
+ else if(act==='close'){askSubmit=false;$('#msg').innerHTML=''}
+});
+document.addEventListener('keydown',ev=>{const g=ev.target.closest&&ev.target.closest('[data-go]');if(g&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();g.click()}});
+/* no browser link preview, drag, or long-press menu on in-app links */
+document.addEventListener('contextmenu',ev=>{if(ev.target.closest&&ev.target.closest('[data-go]'))ev.preventDefault()});
+document.addEventListener('dragstart',ev=>{if(ev.target.closest&&ev.target.closest('[data-go]'))ev.preventDefault()});
+/* turn every in-app "#/..." link into a plain button-like link so its address never shows */
+const hideLinks=()=>$$('a[href^="#/"]').forEach(a=>{a.dataset.go=a.getAttribute('href');a.removeAttribute('href');a.setAttribute('role','link');a.tabIndex=0});
+new MutationObserver(hideLinks).observe(document.body,{childList:true,subtree:true});hideLinks();
+document.addEventListener('input',ev=>{const el=ev.target;if(att&&el.dataset.i!==undefined)setAnswer(el)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+
+/* ---------- start ---------- */
+applyTheme();document.title=SITE.name;
+const s=store.get('pcx:session');if(s)me=s.guest?GUEST:findStudent(s.id,s.name);
+loadCatalog();route();cacheFonts();
+})();
+</script>
+</body>
+</html>

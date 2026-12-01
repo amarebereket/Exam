@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Make files.json</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:720px;margin:0 auto;padding:18px;color:#1b2430}
+h1{font-size:1.4rem}.b{display:inline-block;padding:10px 16px;border-radius:6px;border:1px solid #0f6cbd;background:#0f6cbd;color:#fff;font:inherit;cursor:pointer;margin:4px 6px 4px 0}
+.b.l{background:#fff;color:#0f6cbd}textarea{width:100%;min-height:260px;font:14px/1.4 ui-monospace,monospace;padding:10px;box-sizing:border-box}
+.box{border:1px dashed #9ab;border-radius:8px;padding:14px;margin:12px 0}small{color:#5a6775}
+</style></head><body>
+<h1>Make files.json</h1>
+<p>1. Choose your exam and note files (names starting with <b>ex-</b> or <b>nt-</b>). Only the names are read; nothing is uploaded.<br>
+2. Download <b>files.json</b> and upload it to Netlify with the other files.</p>
+<div class="box">
+<label class="b" for="pick">Choose files</label><input id="pick" type="file" multiple accept=".html,.htm" hidden>
+<label class="b l" for="dir">Choose a folder</label><input id="dir" type="file" webkitdirectory hidden>
+<br><small>You can choose files more than once; new names are added to the list below.</small></div>
+<textarea id="out" spellcheck="false">[
+]</textarea>
+<p><button class="b" id="dl">Download files.json</button><button class="b l" id="cp">Copy text</button> <span id="msg"></span></p>
+<p><small>You can also type or delete names in the box by hand. Rule: <b>ex-Course name.html</b> for exams, <b>nt-Course name.html</b> for notes.</small></p>
+<script>
+const RX=/^(ex|nt)[-_. ]+.+\.html?$/i,out=document.getElementById('out'),msg=document.getElementById('msg');
+let names=[];
+function current(){try{return JSON.parse(out.value)}catch(e){return[...out.value.matchAll(/["']([^"'\n]+?\.html?)["']/gi)].map(m=>m[1])}}
+function render(){names.sort((a,b)=>(a.slice(0,2).toLowerCase()==='ex'?0:1)-(b.slice(0,2).toLowerCase()==='ex'?0:1)||a.toLowerCase().localeCompare(b.toLowerCase()));
+ out.value='[\n'+names.map(n=>' '+JSON.stringify(n)).join(',\n')+'\n]'}
+function add(files){names=current();let skipped=0;
+ for(const f of files){const n=f.name;if(RX.test(n)){if(!names.includes(n))names.push(n)}else skipped++}
+ render();msg.textContent=names.length+' file(s) listed'+(skipped?' · '+skipped+' other file(s) ignored':'')}
+pick.onchange=e=>{add(e.target.files);e.target.value=''};dir.onchange=e=>{add(e.target.files);e.target.value=''};
+document.getElementById('dl').onclick=()=>{names=current();render();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out.value+'\n'],{type:'application/json'}));a.download='files.json';a.click();msg.textContent='Downloaded files.json'};
+document.getElementById('cp').onclick=async()=>{try{await navigator.clipboard.writeText(out.value);msg.textContent='Copied'}catch(e){out.select();document.execCommand('copy');msg.textContent='Copied'}};
+</script></body></html>
