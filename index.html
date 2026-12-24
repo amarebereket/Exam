@@ -1235,5 +1235,6 @@ const s=store.get('pcx:session');if(s)me=s.guest?GUEST:findStudent(s.id,s.name);
 loadCatalog();route();cacheFonts();
 })();
 </script>
+  <script>navigator.serviceWorker.register('/sw.js');</script>
 </body>
 </html>
