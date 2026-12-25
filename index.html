@@ -810,17 +810,22 @@ function libraryPage(){
 const loadPdf=()=>window.pdfjsLib?Promise.resolve():new Promise((ok,no)=>{const x=document.createElement('script'),u='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';x.src=u+'pdf.min.js';x.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc=u+'pdf.worker.min.js';ok()};x.onerror=()=>{x.remove();no()};document.head.appendChild(x)});
 function viewer(list,i){
  const v=document.createElement('div');v.className='akv';v.setAttribute('role','dialog');document.body.appendChild(v);
- let zoom=1,turn=0,job=0,x0=null;
- const close=()=>{job++;v.remove();removeEventListener('keydown',keys);removeEventListener('hashchange',close);if(location.hash.startsWith('#/library'))libraryPage()};
+ let zoom=1,turn=0,job=0,x0=null,wait=0,left=0,tick_,pinch=0;
+ const btn=(k,t,l)=>`<button data-v="${k}" aria-label="${l||t}">${t}</button>`;
+ const info=t=>{const e=v.querySelector('header small');if(e)e.textContent=t||`${i+1}/${list.length}`};
+ const blur=on=>{clearInterval(tick_);v.classList.toggle('blur',on);info();if(!on&&wait){left=wait;info(left+'s');tick_=setInterval(()=>{--left>0?info(left+'s'):blur(true)},1000)}};
+ const close=()=>{job++;clearInterval(tick_);v.remove();removeEventListener('keydown',keys);removeEventListener('hashchange',close);if(location.hash.startsWith('#/library'))libraryPage()};
  const go=n=>{i=(n+list.length)%list.length;zoom=1;turn=0;show()};
  const keys=e=>{if(e.key==='Escape')close();if(e.key==='ArrowRight')go(i+1);if(e.key==='ArrowLeft')go(i-1)};
  const size=()=>{const st=v.querySelector('.stage');st.style.setProperty('--z',zoom);st.style.setProperty('--r',turn+'deg');st.classList.toggle('side',turn%180!==0)};
  async function show(){
   const f=list[i],url=encodeURIComponent(f),isPdf=/pdf$/i.test(f),mine=++job;
-  v.innerHTML=`<header><button data-v="x" aria-label="Close">✕</button><b>${akQuiz?'What is this?':esc(akName(f))}</b><small>${i+1}/${list.length}</small></header>
-  <div class="stage">${isPdf?'<p>Loading PDF…</p>':`<img src="${url}" alt="${akQuiz?'Study image':esc(akName(f))}">`}</div>
-  <footer><button data-v="p" aria-label="Previous">‹</button><button data-v="-" aria-label="Zoom out">−</button><button data-v="+" aria-label="Zoom in">+</button>${isPdf?'':'<button data-v="t" aria-label="Rotate">⟳</button>'}<button data-v="n" aria-label="Next">›</button>
-  ${akQuiz?'<button data-v="s">Show answer</button>':''}<button data-v="again">🔁 Again</button><button data-v="got">✅ Got it</button></footer>`;
+  v.innerHTML=`<header>${btn('x','✕','Close')}<b>${akQuiz?'What is this?':esc(akName(f))}</b><small></small></header>
+  <div class="stage">${isPdf?'<p>Loading PDF…</p>':`<img src="${url}" alt="${akQuiz?'Study image':esc(akName(f))}">`}</div><p class="hid">Recall it, then tap to check</p>
+  <div class="akbar"><div>${btn('p','‹','Previous')}${btn('-','−','Zoom out')}${btn('+','+','Zoom in')}${isPdf?'':btn('t','⟳','Rotate')}${btn('n','›','Next')}</div>
+  <div>${btn('b','Blur')}${btn('w',wait?'Timer '+wait+'s':'Timer off')}${akQuiz?btn('s','Answer'):''}</div>
+  <div>${btn('again','Review again')}${btn('got','Got it')}</div></div>`;
+  blur(false);
   size();
   if(!isPdf)return;
   const st=v.querySelector('.stage');
@@ -828,12 +833,17 @@ function viewer(list,i){
    for(let p=1;p<=doc.numPages&&mine===job;p++){const pg=await doc.getPage(p),w=pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:Math.min(3,st.clientWidth*(devicePixelRatio||1)*1.5/w)}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;st.appendChild(c);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}
   }catch(e){if(mine===job)st.innerHTML=`<p>The PDF could not be shown. <a href="${url}" target="_blank" rel="noopener">Open it directly</a></p>`}
  }
- v.onclick=e=>{const a=e.target.dataset.v;if(!a)return;
+ v.onclick=e=>{const t=e.target.closest('[data-v]'),a=t&&t.dataset.v;
+  if(!a){if(e.target.closest('.stage,.hid')&&v.classList.contains('blur'))blur(false);return}
   if(a==='x')close();else if(a==='p')go(i-1);else if(a==='n')go(i+1);else if(a==='t'){turn+=90;size()}
   else if(a==='+'||a==='-'){zoom=Math.max(1,Math.min(4,zoom+(a==='+'?.5:-.5)));size()}
-  else if(a==='s')v.querySelector('header b').textContent=akName(list[i]);
-  else{const m=akMarks();m[list[i]]=a;store.set('pcx:ak',m);go(i+1)}};
- v.ontouchstart=e=>{x0=zoom===1&&e.touches.length===1?e.touches[0].clientX:null};
+  else if(a==='b')blur(!v.classList.contains('blur'));
+  else if(a==='w'){wait=[0,5,15,30][([0,5,15,30].indexOf(wait)+1)%4];t.textContent=wait?'Timer '+wait+'s':'Timer off';blur(false)}
+  else if(a==='s'){v.querySelector('header b').textContent=akName(list[i]);blur(false)}
+  else{const m=akMarks();m[list[i]]=a;store.set('pcx:ak',m);if(i<list.length-1)go(i+1);else info('Saved ✓ end of set')}};
+ const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+ v.ontouchstart=e=>{const t=e.touches;pinch=t.length===2?dist(t)/zoom:0;x0=zoom===1&&t.length===1&&e.target.closest('.stage')?t[0].clientX:null};
+ v.ontouchmove=e=>{if(pinch&&e.touches.length===2){e.preventDefault();zoom=Math.max(1,Math.min(4,dist(e.touches)/pinch));size()}};
  v.ontouchend=e=>{if(x0===null)return;const d=e.changedTouches[0].clientX-x0;if(Math.abs(d)>70)go(i+(d<0?1:-1))};
  addEventListener('keydown',keys);addEventListener('hashchange',close);show();
 }
@@ -1319,6 +1329,7 @@ function colourSelection(){
  if(sel&&!sel.isCollapsed&&colourRange(sel.getRangeAt(0)))sel.removeAllRanges();
 }
 function tap(ev){
+ if(picking&&!ev.target.closest('#fab,#sheet')){ev.preventDefault();mark(ev);return}
  if(!pen)return;const r=root();
  if(!r||!r.contains(ev.target)||ev.target.closest('a,button,input,select,textarea,summary'))return;
  const d=r.ownerDocument;if(!d.getSelection().isCollapsed)return;
@@ -1336,20 +1347,56 @@ function setPen(on){
  const bar=document.createElement('div');bar.id='penbar';bar.innerHTML=COL.map(c=>`<i data-c="${c}" style="background:${c}" class="${c===colour?'on':''}"></i>`).join('')+'<button class="btn pri">Done</button>';
  document.body.appendChild(bar);colourSelection();
  bar.onpointerdown=e=>e.preventDefault();
- bar.onclick=e=>{if(e.target.dataset.c){colour=e.target.dataset.c;bar.querySelectorAll('i').forEach(i=>i.classList.toggle('on',i===e.target));colourSelection()}else if(e.target.closest('button'))setPen(false)};
+ bar.onclick=e=>{if(e.target.dataset.c){if(bar.classList.toggle('mini'),!bar.classList.contains('mini'))return;colour=e.target.dataset.c;bar.querySelectorAll('i').forEach(i=>i.classList.toggle('on',i===e.target));colourSelection()}else if(e.target.closest('button'))setPen(false)};
 }
 
+let picking=false;
+const toast=t=>{let e=$('#tst');if(!e){e=document.createElement('div');e.id='tst';document.body.appendChild(e)}e.textContent=t;e.hidden=!t};
+function mark(ev){
+ const r=root(),d=r.ownerDocument,p=d.caretPositionFromPoint&&d.caretPositionFromPoint(ev.clientX,ev.clientY),c=!p&&d.caretRangeFromPoint&&d.caretRangeFromPoint(ev.clientX,ev.clientY);
+ const n=p?p.offsetNode:c&&c.startContainer;if(!n||!r.contains(n))return;
+ const at=offset(r,n,p?p.offset:c.startOffset),all=get('bm');
+ all[page()+'|'+Date.now()]={p:page(),s:at,title:title()+': '+(n.textContent.trim().slice(0,50)||'spot')};put('bm',all);
+ picking=false;toast('Bookmarked ✓');setTimeout(()=>toast(''),1500);
+}
+function jump(b,tries=0){
+ const f=frame_();
+ if(f&&!isFull()&&$('#nfull').style.display!=='none')$('#nfull').click();
+ const r=page()===b.p&&root();
+ if(!r||r.textContent.length<=(b.s||0)){if(tries<30)setTimeout(()=>jump(b,tries+1),200);return}
+ if(b.s===undefined){(f?f.contentWindow:window).scrollTo(0,b.y||0);return}
+ const w=r.ownerDocument.createTreeWalker(r,4);let n,pos=0;
+ while(n=w.nextNode())if((pos+=n.length)>b.s)break;
+ const e=n&&n.parentElement;if(!e)return;
+ e.scrollIntoView({block:'center'});const o=e.style.outline;e.style.outline='3px solid #ff9f1c';setTimeout(()=>e.style.outline=o,2000);
+}
 function bookmarks(){
- const all=get('bm'),here=page(),f=frame_(),y=f?f.contentWindow.scrollY:scrollY;
- const s=sheet(`<b>Bookmarks</b><div class="row"><button class="btn pri" data-add>${all[here]?'Update':'Bookmark'} this page</button></div>${Object.entries(all).map(([k,v])=>`<div class="row"><a class="go btn line" data-k="${esc(k)}">🔖 ${esc(v.title)}</a><button class="btn line" data-del="${esc(k)}" aria-label="Remove">✕</button></div>`).join('')||'<p>No bookmarks yet.</p>'}`);
- s.querySelector('[data-add]').onclick=()=>{all[here]={title:title(),y};put('bm',all);bookmarks()};
+ const all=get('bm');
+ const s=sheet(`<b>Bookmarks</b><div class="row"><button class="btn pri" data-add>Bookmark a spot</button></div>${Object.entries(all).map(([k,v])=>`<div class="row"><a class="go btn line" data-k="${esc(k)}">🔖 ${esc(v.title)}</a><button class="btn line" data-del="${esc(k)}" aria-label="Remove">✕</button></div>`).join('')||'<p>No bookmarks yet.</p>'}`);
+ s.querySelector('[data-add]').onclick=()=>{closeSheet();setPen(false);picking=true;toast('Tap the exact line to bookmark')};
  s.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{delete all[b.dataset.del];put('bm',all);bookmarks()});
- s.querySelectorAll('[data-k]').forEach(a=>a.onclick=()=>{const k=a.dataset.k,to=all[k].y;closeSheet();if(k!==page())location.hash=k;setTimeout(()=>{const n=frame_();(n?n.contentWindow:window).scrollTo(0,to)},900)});
+ s.querySelectorAll('[data-k]').forEach(a=>a.onclick=()=>{const k=a.dataset.k,b={p:k,...all[k]};closeSheet();if(b.p!==page())location.hash=b.p;setTimeout(()=>jump(b),100)});
 }
 function notes(){
  const all=get('nt'),here=page();
  const s=sheet(`<b>Note: ${esc(title())}</b><textarea class="ctl" placeholder="Write your note. It saves as you type.">${esc((all[here]||{}).text||'')}</textarea>${Object.entries(all).filter(([k])=>k!==here).map(([k,v])=>`<details><summary>${esc(v.title)}</summary><p style="white-space:pre-wrap">${esc(v.text)}</p><a data-k="${esc(k)}" class="btn line">Go to page</a></details>`).join('')}`);
- s.querySelector('textarea').oninput=e=>{if(e.target.value)all[here]={title:title(),text:e.target.value};else delete all[here];put('nt',all)};
+ const t=s.querySelector('textarea');t.spellcheck=true;t.setAttribute('autocorrect','on');t.setAttribute('autocapitalize','sentences');
+ t.insertAdjacentHTML('beforebegin','<div class="row" id="sug"></div>');
+ t.insertAdjacentHTML('afterend','<div class="row">'+['Fix errors','• Bullet','Add selected text','Undo','Copy','Download'].map(x=>`<button class="btn line">${x}</button>`).join('')+'</div><p class="count" id="wc"></p>');
+ const vocab=new Set(((root()||{}).textContent||'').toLowerCase().match(/[a-z]{4,}/g)||[]),sug=s.querySelector('#sug'),hist=[t.value];
+ const near=(a,b)=>{if(Math.abs(a.length-b.length)>1||a===b)return false;let i=0;while(a[i]===b[i])i++;return a.slice(i+1)===b.slice(i+1)||a.slice(i)===b.slice(i+1)||a.slice(i+1)===b.slice(i)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2))};
+ const save=()=>{if(t.value)all[here]={title:title(),text:t.value};else delete all[here];put('nt',all);s.querySelector('#wc').textContent=(t.value.match(/\S+/g)||[]).length+' words · saved'};
+ const set=v=>{hist.push(v);t.value=v;save()};
+ t.oninput=()=>{hist.push(t.value);save();sug.textContent='';
+  const head=t.value.slice(0,t.selectionStart),m=head.match(/([A-Za-z]{3,})( ?)$/);if(!m)return;const w=m[1].toLowerCase(),all_=[...vocab];
+  (m[2]?(vocab.has(w)?[]:all_.filter(x=>near(w,x))):all_.filter(x=>x.startsWith(w)&&x!==w)).slice(0,3).forEach(x=>{const b=document.createElement('button');b.className='chip';b.textContent=x;b.onpointerdown=e=>e.preventDefault();
+   b.onclick=()=>{const start=head.length-m[0].length,word=m[1][0]===m[1][0].toUpperCase()?x[0].toUpperCase()+x.slice(1):x;set(t.value.slice(0,start)+word+' '+t.value.slice(head.length));t.setSelectionRange(start+word.length+1,start+word.length+1);sug.textContent=''};sug.appendChild(b)})};
+ const typo={teh:'the',adn:'and',recieve:'receive',occured:'occurred',seperate:'separate',definately:'definitely',wich:'which',becuase:'because'};
+ const acts=[()=>set(t.value.replace(/[A-Za-z]+/g,w=>typo[w.toLowerCase()]||w).replace(/\b(\w+) \1\b/gi,'$1').replace(/ {2,}/g,' ').replace(/ +([,.;:!?])/g,'$1').replace(/(^|[.!?]\s+|\n)([a-z])/g,(m,a,b)=>a+b.toUpperCase())),
+  ()=>set(t.value+(t.value?'\n':'')+'• '),()=>{if(last)set(t.value+(t.value?'\n':'')+'“'+last+'”')},
+  ()=>{if(hist.length>1){hist.pop();t.value=hist[hist.length-1];save()}},()=>navigator.clipboard&&navigator.clipboard.writeText(t.value),
+  ()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t.value],{type:'text/plain'}));a.download='note.txt';a.click()}];
+ t.nextElementSibling.querySelectorAll('button').forEach((b,i)=>b.onclick=acts[i]);
  s.querySelectorAll('[data-k]').forEach(a=>a.onclick=()=>{closeSheet();location.hash=a.dataset.k});
 }
 function askAI(){
@@ -1367,8 +1414,11 @@ fab.onclick=e=>{
  if(f==='bm')bookmarks();else if(f==='note')notes();else if(f==='ai')askAI();else setPen(true);
  show();
 };
+let barT,lastY=0;
+function bar(up){const n=$('.nbar');if(!n)return;clearTimeout(barT);n.classList.toggle('up',!up);if(up)barT=setTimeout(()=>n.classList.add('up'),2500)}
 function hook(d){
  if(hooked.has(d))return;hooked.add(d);
+ if(d!==document)d.addEventListener('scroll',()=>{const y=d.scrollingElement.scrollTop;if(Math.abs(y-lastY)>6){bar(y<lastY);lastY=y}},{passive:true});
  d.addEventListener('click',tap,true);
  d.addEventListener('scroll',show,{capture:true,passive:true});
  d.addEventListener('touchmove',show,{passive:true});
@@ -1383,7 +1433,7 @@ const observe=()=>watch.observe($('#main'),{childList:true,subtree:true});observ
 function setFull(on){
  document.body.classList.toggle('nfull',on);
  const b=$('#nfull');if(b)b.textContent=on?'Exit full screen':'Open full screen';
- if(!on){closeSheet();setPen(false);fab.classList.remove('open')}
+ bar(true);if(!on){clearTimeout(barT);picking=false;toast('');closeSheet();setPen(false);fab.classList.remove('open')}
  show();
 }
 const leaveFull=()=>{if(history.state&&history.state.nfull)history.back();else setFull(false)};
@@ -1417,6 +1467,18 @@ body.nfull .nbar a{display:none}
 #penbar i{width:34px;height:34px;border-radius:50%;border:3px solid transparent;cursor:pointer}#penbar i.on{border-color:var(--pri)}
 #sheet textarea{width:100%;box-sizing:border-box;min-height:100px}#sheet .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center}#sheet .row a.go{flex:1}
 @media (prefers-reduced-motion:reduce){#fab,#fab *{transition:none!important}}
+body.nfull .layout>section.box .nbar{position:absolute;left:0;right:0;top:0;z-index:2;margin:0;flex-wrap:nowrap;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;background:var(--card);box-shadow:0 4px 14px #0004;transition:transform .25s}
+body.nfull .nbar h2{font-size:15px;min-width:0}body.nfull .nbar .actions{flex:none}
+body.nfull .layout>section.box .nbar.up{transform:translateY(-110%)}
+#penbar.mini{right:auto;left:16px;margin:0;padding:8px;border-radius:50%;bottom:calc(27px + env(safe-area-inset-bottom,0px))}
+#penbar.mini i:not(.on),#penbar.mini button{display:none}
+#tst{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:75;background:#111;color:#fff;padding:10px 16px;border-radius:999px;white-space:nowrap}#tst[hidden]{display:none}
+.akv .akbar{padding:8px;background:#0006;display:grid;gap:6px}.akv .akbar>div{display:flex;gap:6px}
+.akv .akbar button{flex:1;padding:0 4px;border-radius:12px;background:#ffffff1a;text-decoration:none}
+.akv header button{background:#ffffff1a}
+.akv .akbar [data-v=again]{background:#8a5a12}.akv .akbar [data-v=got]{background:#1f7a4d}
+.akv .stage img,.akv .stage canvas{transition:filter .25s}.akv.blur .stage img,.akv.blur .stage canvas{filter:blur(14px)}
+.akv .hid{display:none;margin:0;padding:8px;text-align:center}.akv.blur .hid{display:block}
 </style>
 </body>
 </html>
