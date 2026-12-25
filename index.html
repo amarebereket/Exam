@@ -194,6 +194,30 @@ footer button{background:none;border:0;padding:0;color:inherit;text-decoration:u
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 @media print{#top,footer,.bar,.side,.pager{display:none!important}}
 </style>
+<style>
+/* home page */
+.hero{border-radius:14px;padding:24px 18px;color:#fff;background:linear-gradient(135deg,#0a4f8f,#0f6cbf 55%,#3aa0e8);margin-bottom:14px}
+.hero h1{margin:0 0 4px;font-size:1.6rem}.hero p{margin:0 0 16px;opacity:.9}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;font-size:.85rem}
+.stats div{background:#ffffff26;border-radius:10px;padding:10px 4px}.stats b{display:block;font-size:1.5rem}
+.resume{display:flex;justify-content:space-between;gap:10px;padding:14px 16px;margin-bottom:14px;border:1px solid var(--line);border-left:5px solid var(--fl);border-radius:8px;background:var(--fl-soft);color:var(--ink);text-decoration:none}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:20px}
+.tile{position:relative;overflow:hidden;display:block;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);text-decoration:none;transition:transform .2s,box-shadow .2s}
+.tile,.tile:hover,.tile *{text-decoration:none!important}
+.tile:hover,.tile:active{transform:translateY(-4px);box-shadow:0 10px 24px #0002}
+.art{display:grid;place-items:center;height:110px;font-size:52px;background:conic-gradient(from 45deg,#ffffff30 25%,#0000 0 50%,#00000018 0 75%,#0000 0) 0 0/64px 64px #4ecdb4}
+.t2 .art{background-color:#aacd45}.t3 .art{background-color:#f4a94e}
+.tb{display:block;padding:12px 16px 16px}.tb b{display:block;color:var(--pri);font-size:1.15rem}.tb small{color:var(--mut)}
+@media(prefers-reduced-motion:no-preference){
+@keyframes rise{from{opacity:0;transform:translateY(24px)}}
+@keyframes drift{to{background-position:64px 64px}}
+@keyframes glide{0%,60%{transform:translateX(-101%)}100%{transform:translateX(101%)}}
+.home>*,.tile{animation:rise .6s backwards}.tile:nth-child(2){animation-delay:.12s}.tile:nth-child(3){animation-delay:.24s}
+.art{animation:drift 5s linear infinite}
+.tile::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,#0000 35%,#ffffff70 50%,#0000 65%);transform:translateX(-101%);animation:glide 4.5s ease-in-out infinite}
+.tile:nth-child(2)::after{animation-delay:1.2s}.tile:nth-child(3)::after{animation-delay:2.4s}
+}
+</style>
 </head>
 <body>
 <header id="top"></header>
@@ -782,7 +806,7 @@ function frame(){
  document.body.classList.toggle('onlogin',!me);
  $('#top').innerHTML=`<a class="brand" href="#/"><span class="mark">${esc(SITE.mark)}</span>${esc(SITE.name)}</a>`+(me?
  `<button class="user" data-act="menu" aria-haspopup="true" aria-expanded="${menuOpen}"><span class="nm">${esc(me.name)}</span><span class="ava">${esc(initials(me.name))}</span><span aria-hidden="true">▾</span></button>
- <div class="menu" ${menuOpen?'':'hidden'}><div class="who">${esc(me.name)}<br>${me.guest?'Guest mode · no results access':esc(me.id)+(me.section?' · Section '+esc(me.section):'')}</div><a href="#/">Dashboard</a>${me.guest?'':'<a href="#/results">Exam results</a>'}<a href="#/notes">Notes</a><button data-act="theme">Theme: ${themeName()}</button><button data-act="logout">${me.guest?'Log in as a student':'Log out'}</button></div>`
+ <div class="menu" ${menuOpen?'':'hidden'}><div class="who">${esc(me.name)}<br>${me.guest?'Guest mode · no results access':esc(me.id)+(me.section?' · Section '+esc(me.section):'')}</div><a href="#/">Home</a><a href="#/exams">My exams</a>${me.guest?'':'<a href="#/results">Exam results</a>'}<a href="#/notes">Notes</a><button data-act="theme">Theme: ${themeName()}</button><button data-act="logout">${me.guest?'Log in as a student':'Log out'}</button></div>`
  :`<button class="btn line" data-act="theme">Theme: ${themeName()}</button>`);
  $('#foot').innerHTML=(me?`${me.guest?'You are browsing as <b>Guest</b> (<button data-act="logout">Log in as a student</button>)':`You are logged in as <b>${esc(me.name)}</b> (<button data-act="logout">Log out</button>)`}<br>`:'')+esc(SITE.footer);
 }
@@ -793,12 +817,12 @@ const rlOn=()=>!!(RESULTS_LOCK&&RESULTS_LOCK.hash);
 const rlOpen=()=>{if(!rlOn())return true;let v=mem['pcx:rl'];try{v=v||sessionStorage.getItem('pcx:rl')}catch(e){}return v===RESULTS_LOCK.hash};
 const rlSet=v=>{if(v)mem['pcx:rl']=v;else delete mem['pcx:rl'];try{v?sessionStorage.setItem('pcx:rl',v):sessionStorage.removeItem('pcx:rl')}catch(e){}};
 function resultsLockPage(){
- paint(head('Exam results',[['Dashboard','#/'],['Exam results']])+`<div class="layout">${side('results')}<section class="box"><h2>🔒 Exam results</h2>
+ paint(head('Exam results',[['Home','#/'],['Exam results']])+`<div class="layout">${side('results')}<section class="box"><h2>🔒 Exam results</h2>
  <p>Exam results are locked. Enter the results password to open them.</p>
  <form id="rf" novalidate><label for="rpw" style="font-weight:500">Results password</label>
  <input class="ctl" id="rpw" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="display:block;width:100%;max-width:360px;margin:6px 0 10px" required>
  <p class="err" id="rerr" role="alert" hidden></p><button class="btn pri" type="submit">Unlock results</button></form>
- <div class="actions" style="margin-top:18px"><a class="btn" href="#/">Back to my exams</a></div></section></div>`);
+ <div class="actions" style="margin-top:18px"><a class="btn" href="#/exams">Back to my exams</a></div></section></div>`);
  $('#rf').addEventListener('submit',ev=>{
   ev.preventDefault();const v=$('#rpw').value,er=$('#rerr'),btn=ev.target.querySelector('button');
   if(!v.trim()){er.textContent='Enter the results password.';er.hidden=false;return}
@@ -815,7 +839,7 @@ function resultsPage(){
  const card=r=>{const d=readResult(r,k);
   const body=!d?'<p>Your ID is not on this result sheet.</p>':d.m===null?'<p>No mark is entered for your ID on this sheet. Contact your coordinator.</p>':`<div class="big">${esc(num(d.m))}${r.outOf?` <span class="of">out of ${esc(r.outOf)}</span>`:''}</div>`;
   return`<div class="result"><b>${esc(r.title)}</b><small>${esc(r.group||'')}</small>${body}</div>`};
- paint(head('Exam results',[['Dashboard','#/'],['Exam results']])+`<div class="layout">${side('results')}<section class="box" id="rpage"><h2>My exam results</h2>${sheets.length?sheets.map(card).join(''):'<p class="count">No results have been published yet.</p>'}<p class="count">${esc(me.name)} · ${esc(me.id)}</p><div class="actions"><a class="btn" href="#/">Back to my exams</a>${rlOn()?'<button class="btn line" data-act="rlock">Lock results</button>':''}</div></section></div>`);
+ paint(head('Exam results',[['Home','#/'],['Exam results']])+`<div class="layout">${side('results')}<section class="box" id="rpage"><h2>My exam results</h2>${sheets.length?sheets.map(card).join(''):'<p class="count">No results have been published yet.</p>'}<p class="count">${esc(me.name)} · ${esc(me.id)}</p><div class="actions"><a class="btn" href="#/exams">Back to my exams</a>${rlOn()?'<button class="btn line" data-act="rlock">Lock results</button>':''}</div></section></div>`);
 }
 /* ---------- notes ---------- */
 /* ---------- exams and notes are separate files on this site ---------- */
@@ -866,7 +890,7 @@ function loadingPage(){
 }
 const ndash={q:'',sort:'order',layout:'card'};
 function notesPage(){
- paint(head('Notes',[['Dashboard','#/'],['Notes']])+`<div class="layout">${side('notes')}<section class="box"><h2>Lecture notes</h2><div class="tools">
+ paint(head('Notes',[['Home','#/'],['Notes']])+`<div class="layout">${side('notes')}<section class="box"><h2>Lecture notes</h2><div class="tools">
  <input class="ctl" id="nq" type="search" placeholder="Search" aria-label="Search notes">
  <select class="ctl" id="nso" aria-label="Sort"><option value="order">Sort by course order</option><option value="name">Sort by name</option></select>
  <select class="ctl" id="nla" aria-label="View"><option value="card">Card</option><option value="list">List</option></select></div><div id="ncards"></div></section></div>`);
@@ -909,7 +933,7 @@ let noteUrl=null,noteTok=0;
 async function notePage(n){
  const tok=++noteTok;
  if(noteUrl){try{URL.revokeObjectURL(noteUrl)}catch(e){}noteUrl=null}
- paint(head(n.title,[['Dashboard','#/'],['Notes','#/notes'],[n.title]])+`<div class="layout">${side('notes')}<section class="box"><div class="nbar"><h2 style="margin:0">${esc(n.title)}</h2><div class="actions"><a class="btn" href="#/notes">Back to notes</a><a class="btn line" id="nfull" target="_blank" rel="noopener" style="display:none">Open full screen</a></div></div><p id="nmsg">Loading note…</p><iframe class="nframe" id="nfr" title="${esc(n.title)}" sandbox style="display:none"></iframe></section></div>`);
+ paint(head(n.title,[['Home','#/'],['Notes','#/notes'],[n.title]])+`<div class="layout">${side('notes')}<section class="box"><div class="nbar"><h2 style="margin:0">${esc(n.title)}</h2><div class="actions"><a class="btn" href="#/notes">Back to notes</a><a class="btn line" id="nfull" target="_blank" rel="noopener" style="display:none">Open full screen</a></div></div><p id="nmsg">Loading note…</p><iframe class="nframe" id="nfr" title="${esc(n.title)}" sandbox style="display:none"></iframe></section></div>`);
  try{
   const h=noteHtml(await fetchText(encodeURIComponent(n.file)));
   if(tok!==noteTok||!$('#nfr'))return;
@@ -920,7 +944,7 @@ async function notePage(n){
 }
 function side(active){
  const open=window.innerWidth>760;
- return`<aside class="side soft"><details ${open?'open':''}><summary>Navigation</summary><ul><li><a href="#/" class="${active?'':'on'}">Dashboard</a></li>${me&&me.guest?'':`<li><a href="#/results" class="${active==='results'?'on':''}">Exam results</a></li>`}<li><a href="#/notes" class="${active==='notes'?'on':''}">Notes</a></li><li><b>My exams</b><ul>${LIST.map(e=>`<li><a href="#/exam/${encodeURIComponent(e.id)}" class="${active===e.id?'on':''}">${esc(e.title)}</a></li>`).join('')}</ul></li></ul></details></aside>`;
+ return`<aside class="side soft"><details ${open?'open':''}><summary>Navigation</summary><ul><li><a href="#/">Home</a></li><li><a href="#/exams" class="${active?'':'on'}">My exams</a></li>${me&&me.guest?'':`<li><a href="#/results" class="${active==='results'?'on':''}">Exam results</a></li>`}<li><a href="#/notes" class="${active==='notes'?'on':''}">Notes</a></li><li><b>My exams</b><ul>${LIST.map(e=>`<li><a href="#/exam/${encodeURIComponent(e.id)}" class="${active===e.id?'on':''}">${esc(e.title)}</a></li>`).join('')}</ul></li></ul></details></aside>`;
 }
 const paint=h=>{$('#main').innerHTML=h};
 
@@ -951,8 +975,17 @@ function status(e){
  if(d.history.length){const full=d.history.filter(a=>a.sub==='ALL'&&!a.practice&&a.total),best=full.length?Math.max(...full.map(pct)):null;return{k:'done',p:100,t:d.history.length+' attempt'+(d.history.length>1?'s':'')+(best===null?'':' · best '+best.toFixed(1)+'%')}}
  return{k:'new',p:0,t:'Not started'};
 }
+function homePage(){
+ const all=LIST.map(e=>({e,s:status(e)})),done=all.filter(x=>x.s.k==='done').length,going=all.filter(x=>x.s.k==='progress'),notes=Object.keys(noteById).length;
+ const tile=(href,icon,cls,title,text)=>`<a class="tile ${cls}" href="${href}"><span class="art" aria-hidden="true">${icon}</span><span class="tb"><b>${title}</b><small>${text}</small></span></a>`;
+ paint(`<div class="home">${problems.map(p=>`<div class="notice">${esc(p)}</div>`).join('')}${me.guest?'<div class="notice">You are using guest mode. Exam results are not available, and your progress is saved on this device only.</div>':''}
+ <section class="hero"><h1>Welcome, ${esc(me.name.split(' ')[0])} 👋</h1><p>${esc(SITE.subtitle)}</p>
+ <div class="stats"><div><b>${all.length}</b>Exams</div><div><b>${done}</b>Finished</div><div><b>${notes}</b>Notes</div></div></section>
+ ${going.length?`<a class="resume" href="#/exam/${encodeURIComponent(going[0].e.id)}"><span>⏳ Continue: <b>${esc(going[0].e.title)}</b></span><span aria-hidden="true">→</span></a>`:''}
+ <div class="tiles">${tile('#/exams','📝','t1','My exams','Take and review your exams')}${tile('#/notes','📚','t2','Lecture notes','Read your course notes')}${me.guest?'':tile('#/results','🏆','t3','Exam results','See your marks')}</div></div>`);
+}
 function dashboard(){
- paint(head('My exams',[['Dashboard','#/'],['My exams']])+problems.map(p=>`<div class="notice">${esc(p)}</div>`).join('')+(me.guest?'<div class="notice">You are using guest mode. You can take exams and read notes, but exam results are not available, and your progress is saved on this device only.</div>':'')+
+ paint(head('My exams',[['Home','#/'],['My exams']])+problems.map(p=>`<div class="notice">${esc(p)}</div>`).join('')+(me.guest?'<div class="notice">You are using guest mode. You can take exams and read notes, but exam results are not available, and your progress is saved on this device only.</div>':'')+
  `<div class="layout">${side('')}<section class="box"><h2>Welcome, ${esc(me.name.split(' ')[0])}</h2><div class="tools">
  <select class="ctl" id="dfi" aria-label="Filter"><option value="all">All</option><option value="new">Not started</option><option value="progress">In progress</option><option value="done">Finished</option></select>
  <input class="ctl" id="dq" type="search" placeholder="Search" aria-label="Search exams">
@@ -970,12 +1003,12 @@ function dashboard(){
 
 /* ---------- lock page ---------- */
 function lockPage(e){
- paint(head(e.course||e.title,[['Dashboard','#/'],['My exams','#/'],[e.title]])+`<div class="layout">${side(e.id)}<section class="box"><h2>🔒 ${esc(e.title)}</h2>
+ paint(head(e.course||e.title,[['Home','#/'],['My exams','#/exams'],[e.title]])+`<div class="layout">${side(e.id)}<section class="box"><h2>🔒 ${esc(e.title)}</h2>
  <p>This exam is locked. Enter the exam password to open it.</p>
  <form id="pf" novalidate><label for="pw" style="font-weight:500">Exam password</label>
  <input class="ctl" id="pw" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="display:block;width:100%;max-width:360px;margin:6px 0 10px" required>
  <p class="err" id="perr" role="alert" hidden></p><button class="btn pri" type="submit">Unlock exam</button></form>
- <div class="actions" style="margin-top:18px"><a class="btn" href="#/">Back to my exams</a></div></section></div>`);
+ <div class="actions" style="margin-top:18px"><a class="btn" href="#/exams">Back to my exams</a></div></section></div>`);
  $('#pf').addEventListener('submit',ev=>{
   ev.preventDefault();const v=$('#pw').value,er=$('#perr'),btn=ev.target.querySelector('button');
   if(!v.trim()){er.textContent='Enter the exam password.';er.hidden=false;return}
@@ -1011,7 +1044,7 @@ function examPage(e){
  }else{
   action=(cur?'<div class="msg"><b>Starting a new attempt deletes your unfinished one.</b></div>':'')+form+`<div class="actions center"><button class="btn pri" data-act="start">Start exam</button>${cur?'<button class="btn" data-act="keep">Keep my unfinished attempt</button>':''}</div>`;
  }
- paint(head(e.course||e.title,[['Dashboard','#/'],['My exams','#/'],[e.title]])+`<div class="layout">${side(e.id)}<section class="box"><h2>${esc(e.title)}</h2>
+ paint(head(e.course||e.title,[['Home','#/'],['My exams','#/exams'],[e.title]])+`<div class="layout">${side(e.id)}<section class="box"><h2>${esc(e.title)}</h2>
  <div class="soft">${e.description?`<p style="margin-top:0">${rich(e.description)}</p>`:''}<b>Exam structure</b><ul>${e.order.filter(s=>listFor(e,s).length).map(s=>`<li>${esc(e.sections[s])}: ${listFor(e,s).length} questions</li>`).join('')}</ul>
  <b>Instructions</b><ul>${e.instructions.map(t=>`<li>${rich(t)}</li>`).join('')}<li>Flag any question to come back to it later.</li><li>Use the question map and the Flagged / Unanswered filters to check your work.</li><li>The exam submits automatically when the time ends.</li></ul></div>
  <p class="facts center" style="margin-top:14px">Questions: <b>${e.questions.length}</b> · Total marks: <b>${num(total)}</b></p>
@@ -1020,7 +1053,7 @@ function examPage(e){
  <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
  <h2>Highest grade: ${best?esc(grade(best)):'none yet'}</h2><p class="count">Counts full-exam attempts in exam mode.</p>
  ${h.length?`<h2>Your attempts</h2><div class="attempts">${h.slice().reverse().map(a=>attemptCard(e,a)).join('')}</div>`:''}
- <div class="actions center" style="margin-top:18px"><a class="btn" href="#/">Back to my exams</a></div></section></div>`);
+ <div class="actions center" style="margin-top:18px"><a class="btn" href="#/exams">Back to my exams</a></div></section></div>`);
 }
 function start(){
  const d=data(exam.id),sub=$('#sub').value,m=exam.allowTimeChange?Math.max(0,+$('#mins').value||0):exam.duration,now=Date.now();
@@ -1150,7 +1183,7 @@ function setAnswer(el){
 /* ---------- result and review ---------- */
 function resultPage(e,a){
  const list=listFor(e,a.sub),fl=Object.keys(a.flags).length,base=`#/review/${encodeURIComponent(e.id)}/${a.n}/`;
- paint(head('Result',[['Dashboard','#/'],[e.title,'#/exam/'+encodeURIComponent(e.id)],['Attempt '+a.n]])+`<div class="box"><div class="big">${a.total?num(a.score)+' / '+num(a.total):'Submitted'}</div><p>${a.total?pct(a).toFixed(1)+'% · ':''}time used ${fmt(a.used)}${a.timeUp?' (time up)':''}${list.some(q=>q.type==='essay')?' · written answers are not auto-graded':''}</p>
+ paint(head('Result',[['Home','#/'],[e.title,'#/exam/'+encodeURIComponent(e.id)],['Attempt '+a.n]])+`<div class="box"><div class="big">${a.total?num(a.score)+' / '+num(a.total):'Submitted'}</div><p>${a.total?pct(a).toFixed(1)+'% · ':''}time used ${fmt(a.used)}${a.timeUp?' (time up)':''}${list.some(q=>q.type==='essay')?' · written answers are not auto-graded':''}</p>
  <p class="count">${esc(me.name)} · ${esc(me.id)} · ${esc(when(a.finish))}</p>
  <table class="scores"><tr><th>Subject</th><th>Score</th><th>%</th></tr>${e.order.filter(s=>a.by[s]).map(s=>`<tr><td>${esc(e.sections[s])}</td><td>${num(a.by[s].c)} / ${num(a.by[s].n)}</td><td>${(100*a.by[s].c/a.by[s].n).toFixed(0)}%</td></tr>`).join('')}</table></div>
  <div class="box actions"><a class="btn pri" href="${base}all">Review all</a><a class="btn line" href="${base}wrong">Review wrong</a><a class="btn warn" href="${base}flag">Review flagged (${fl})</a><a class="btn" href="#/exam/${encodeURIComponent(e.id)}">Back to start</a></div>`);
@@ -1174,9 +1207,10 @@ function route(){
  if(p[0]==='results'){if(me.guest){location.replace('#/');return}exam=null;(rlOpen()?resultsPage:resultsLockPage)();window.scrollTo(0,0);return}
  if(p[0]==='notes'){exam=null;notesPage();window.scrollTo(0,0);return}
  if(p[0]==='note'){const n=noteById[p[1]];if(!n){location.replace('#/notes');return}exam=null;notePage(n);window.scrollTo(0,0);return}
+ if(p[0]==='exams'){exam=null;dashboard();window.scrollTo(0,0);return}
  if(p[0]&&!e){location.replace('#/');return}
  if(e&&e.isLocked){exam=e;lockPage(e);return}
- if(!p[0]){exam=null;dashboard()}
+ if(!p[0]){exam=null;homePage()}
  else if(p[0]==='attempt'){
   exam=e;expire(e);const d=data(e.id);
   if(!d.cur){location.replace(d.history.length?`#/result/${encodeURIComponent(e.id)}/${d.history.length}`:'#/exam/'+encodeURIComponent(e.id));return}
@@ -1235,6 +1269,5 @@ const s=store.get('pcx:session');if(s)me=s.guest?GUEST:findStudent(s.id,s.name);
 loadCatalog();route();cacheFonts();
 })();
 </script>
-  <script>navigator.serviceWorker.register('/sw.js');</script>
 </body>
 </html>
