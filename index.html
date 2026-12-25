@@ -800,8 +800,8 @@ const akName=f=>f.match(AK_RE)[1].replace(/_/g,' ');
 function libraryPage(){
  const m=akMarks(),list=AK.filter(f=>akFilter==='all'||(akFilter==='again'?m[f]==='again':!m[f]));
  paint(head('Anki visuals',[['Home','#/'],['Anki visuals']])+`<section class="box"><div class="tools"><select class="ctl" id="akf" aria-label="Filter"><option value="all">All</option><option value="new">New</option><option value="again">Review again</option></select>
- <button class="btn line" id="akq">${akQuiz?'Quiz mode: on':'Quiz mode: off'}</button><button class="btn pri" id="aks">Shuffle study</button></div>
- ${list.length?`<div class="akgrid">${list.map((f,i)=>`<button class="akc" data-i="${i}" style="--c:${i*67%360}">${/pdf$/i.test(f)?'<span class="pdf">PDF</span>':`<img loading="lazy" alt="" src="${encodeURIComponent(f)}">`}<b>${akQuiz?'Card '+(i+1):esc(akName(f))}</b><small>${m[f]==='got'?'✅ Got it':m[f]==='again'?'🔁 Review again':'✨ New'}</small></button>`).join('')}</div>`:'<p>Nothing here yet. Send an image or PDF to the bot with a name such as <b>ak-Anatomy - Heart.jpg</b>.</p>'}</section>`);
+ <button class="btn line" id="akq">${akQuiz?'Quiz mode: on':'Quiz mode: off'}</button><button class="btn line" data-mine>+ My files</button><button class="btn pri" id="aks">Shuffle study</button></div>
+ ${list.length?`<div class="akgrid">${list.map((f,i)=>`<button class="akc" data-i="${i}" style="--c:${i*67%360}">${/pdf$/i.test(f)?'<span class="pdf">PDF</span>':`<img loading="lazy" alt="" src="${urlOf(f)}">`}<b>${akQuiz?'Card '+(i+1):esc(akName(f))}</b><small>${m[f]==='got'?'✅ Got it':m[f]==='again'?'🔁 Review again':'✨ New'}</small></button>`).join('')}</div>`:'<p>Nothing here yet. Send an image or PDF to the bot with a name such as <b>ak-Anatomy - Heart.jpg</b>.</p>'}</section>`);
  $('#akf').value=akFilter;$('#akf').onchange=e=>{akFilter=e.target.value;libraryPage()};
  $('#akq').onclick=()=>{akQuiz=!akQuiz;libraryPage()};
  $('#aks').onclick=()=>{const d=list.slice().sort(()=>Math.random()-.5);if(d.length)viewer(d,0)};
@@ -821,7 +821,7 @@ function viewer(list,i){
  async function show(){
   const f=list[i],url=encodeURIComponent(f),isPdf=/pdf$/i.test(f),mine=++job;
   v.innerHTML=`<header>${btn('x','✕','Close')}<b>${akQuiz?'What is this?':esc(akName(f))}</b><small></small></header>
-  <div class="stage">${isPdf?'<p>Loading PDF…</p>':`<img src="${url}" alt="${akQuiz?'Study image':esc(akName(f))}">`}</div><p class="hid">Recall it, then tap to check</p>
+  <div class="stage">${isPdf?'<p>Loading PDF…</p>':`<img src="${urlOf(f)}" alt="${akQuiz?'Study image':esc(akName(f))}">`}</div><p class="hid">Recall it, then tap to check</p>
   <div class="akbar"><div>${btn('p','‹','Previous')}${btn('-','−','Zoom out')}${btn('+','+','Zoom in')}${isPdf?'':btn('t','⟳','Rotate')}${btn('n','›','Next')}</div>
   <div>${btn('b','Blur')}${btn('w',wait?'Timer '+wait+'s':'Timer off')}${akQuiz?btn('s','Answer'):''}</div>
   <div>${btn('again','Review again')}${btn('got','Got it')}</div></div>`;
@@ -829,7 +829,7 @@ function viewer(list,i){
   size();
   if(!isPdf)return;
   const st=v.querySelector('.stage');
-  try{await loadPdf();const doc=await pdfjsLib.getDocument({url,isEvalSupported:false}).promise;if(mine!==job)return;st.innerHTML='';
+  try{await loadPdf();const doc=await pdfjsLib.getDocument({url:urlOf(f),isEvalSupported:false}).promise;if(mine!==job)return;st.innerHTML='';
    for(let p=1;p<=doc.numPages&&mine===job;p++){const pg=await doc.getPage(p),w=pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:Math.min(3,st.clientWidth*(devicePixelRatio||1)*1.5/w)}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;st.appendChild(c);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}
   }catch(e){if(mine===job)st.innerHTML=`<p>The PDF could not be shown. <a href="${url}" target="_blank" rel="noopener">Open it directly</a></p>`}
  }
@@ -850,13 +850,19 @@ function viewer(list,i){
 
 /* ---------- notes ---------- */
 /* ---------- exams and notes are separate files on this site ---------- */
-const FILE_RE=/^(ex|nt)[-_. ]+(.+?)\.html?$/i;
+const FILE_RE=/^(ex|nt)[-_. ]+(.+?)\.(html?|pdf|pptx)$/i;
+/* files the user added, kept only on this device */
+const LOCAL={};
+const idb=(mode,fn)=>new Promise((ok,no)=>{const o=indexedDB.open('pcx-mine',1);o.onupgradeneeded=()=>o.result.createObjectStore('f');o.onerror=()=>no(o.error);o.onsuccess=()=>{const t=o.result.transaction('f',mode),r=fn(t.objectStore('f'));t.oncomplete=()=>{o.result.close();ok(r.result)};t.onerror=t.onabort=()=>no(t.error)}});
+async function loadLocal(){try{const k=await idb('readonly',x=>x.getAllKeys()),v=await idb('readonly',x=>x.getAll());Object.keys(LOCAL).forEach(n=>{URL.revokeObjectURL(LOCAL[n].url);delete LOCAL[n]});k.forEach((n,i)=>LOCAL[n]={blob:v[i],url:URL.createObjectURL(v[i])})}catch(e){}}
+const urlOf=f=>LOCAL[f]?LOCAL[f].url:encodeURIComponent(f);
 const NOTES=[],noteById={};
 let catalogReady=false,catalogErr='',catalogBusy=false;
 async function cachePut(u,t){try{if(window.caches){const c=await caches.open('pcx-files-v1');await c.put(u,new Response(t,{headers:{'content-type':'text/plain'}}))}}catch(e){}}
 async function cacheGet(u){try{if(window.caches){const c=await caches.open('pcx-files-v1');const r=await c.match(u);if(r)return await r.text()}}catch(e){}return null}
 /* online: always the newest file (and keep a copy); offline: the saved copy */
 async function fetchText(u){
+ const mine=LOCAL[decodeURIComponent(u)];if(mine)return mine.blob.text();
  try{const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw new Error(r.status);const t=await r.text();cachePut(u,t);return t}
  catch(e){const c=await cacheGet(u);if(c!==null)return c;throw e}
 }
@@ -865,13 +871,15 @@ async function loadCatalog(){
  if(catalogBusy)return;catalogBusy=true;catalogErr='';
  try{
   let raw,names;
-  try{raw=await fetchText('files.json')}catch(e){throw new Error('The list of exams and notes (files.json) could not be loaded. Check your internet connection and try again.')}
+  await loadLocal();
+  try{raw=await fetchText('files.json')}catch(e){if(Object.keys(LOCAL).length)raw='[]';else throw new Error('The list of exams and notes (files.json) could not be loaded. Check your internet connection and try again.')}
   /* forgiving: if files.json has a small typing mistake (missing bracket, extra comma), read the quoted file names anyway */
-  try{names=JSON.parse(raw)}catch(e){names=[...raw.matchAll(/["']([^"'\n]+?\.(?:html?|jpe?g|png|webp|gif|pdf))["']/gi)].map(m=>m[1])}
+  try{names=JSON.parse(raw)}catch(e){names=[...raw.matchAll(/["']([^"'\n]+?\.(?:html?|jpe?g|png|webp|gif|pdf|pptx))["']/gi)].map(m=>m[1])}
   if(!Array.isArray(names))throw new Error('files.json must be a list of file names.');
+  names=names.concat(Object.keys(LOCAL));
   AK.length=0;AK.push(...names.map(n=>String(n).trim()).filter(n=>AK_RE.test(n)).reverse());
   const files=names.map(n=>String(n).trim()).filter(n=>FILE_RE.test(n));
-  const exFiles=files.filter(f=>/^ex/i.test(f));
+  const exFiles=files.filter(f=>/^ex.*html?$/i.test(f));
   const rsFiles=names.map(n=>String(n).trim()).filter(n=>/^rs[-_. ].+\.html?$/i.test(n));
   const rsTexts=await Promise.all(rsFiles.map(f=>fetchText(encodeURIComponent(f)).catch(()=>null)));
   const sheets=new Map(),rsErr=[];
@@ -907,7 +915,7 @@ function notesPage(){
  paint(head('Notes',[['Home','#/'],['Notes']])+`<div class="layout">${side('notes')}<section class="box"><h2>Lecture notes</h2><div class="tools">
  <input class="ctl" id="nq" type="search" placeholder="Search" aria-label="Search notes">
  <select class="ctl" id="nso" aria-label="Sort"><option value="order">Sort by course order</option><option value="name">Sort by name</option></select>
- <select class="ctl" id="nla" aria-label="View"><option value="card">Card</option><option value="list">List</option></select></div><div id="ncards"></div></section></div>`);
+ <select class="ctl" id="nla" aria-label="View"><option value="card">Card</option><option value="list">List</option></select><button class="btn pri" data-mine>+ My files</button></div><div id="ncards"></div></section></div>`);
  $('#nq').value=ndash.q;$('#nso').value=ndash.sort;$('#nla').value=ndash.layout;
  const draw=()=>{
   let l=NOTES.filter(n=>n.title.toLowerCase().includes(ndash.q.toLowerCase()));
@@ -949,16 +957,99 @@ async function notePage(n){
  if(noteUrl){try{URL.revokeObjectURL(noteUrl)}catch(e){}noteUrl=null}
  paint(head(n.title,[['Home','#/'],['Notes','#/notes'],[n.title]])+`<div class="layout">${side('notes')}<section class="box"><div class="nbar"><h2 style="margin:0">${esc(n.title)}</h2><div class="actions"><a class="btn" href="#/notes">Back to notes</a><button class="btn line" id="nfull" type="button" style="display:none">Open full screen</button></div></div><p id="nmsg">Loading note…</p><iframe class="nframe" id="nfr" title="${esc(n.title)}" sandbox="allow-same-origin" style="display:none"></iframe></section></div>`);
  try{
-  const h=noteHtml(await fetchText(encodeURIComponent(n.file)));
+  const h=/\.(pdf|pptx)$/i.test(n.file)?docShell(n.file):noteHtml(await fetchText(encodeURIComponent(n.file)));
   if(tok!==noteTok||!$('#nfr'))return;
   try{noteUrl=URL.createObjectURL(new Blob([h],{type:'text/html'}))}catch(e){}
   const fr=$('#nfr');fr.srcdoc=h;fr.style.display='';$('#nmsg').hidden=true;
   const a=$('#nfull');if(a)a.style.display=''
  }catch(e){if(tok===noteTok&&$('#nmsg'))$('#nmsg').textContent='This note could not be loaded. Check your internet connection and try again.'}
 }
+
+/* ---------- PDF and PowerPoint notes ---------- */
+function docShell(f){return `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:8px;background:#e9ecef;color:#111;font:17px/1.5 system-ui,sans-serif}.pg{position:relative;margin:0 auto 10px;container-type:inline-size;background:#fff}.pg canvas{width:100%;display:block}.pg span{position:absolute;color:transparent;white-space:pre;line-height:1;transform-origin:0 0}.sl{background:#fff;border-radius:10px;padding:14px;margin-bottom:10px}.sl img{max-width:100%}.sl table{border-collapse:collapse;display:block;overflow-x:auto}.sl td{border:1px solid #999;padding:4px 8px}.sl small{color:#777}</style></head><body data-doc="${encodeURIComponent(f)}"><p>Opening…</p></body></html>`}
+const script=u=>new Promise((ok,no)=>{const x=document.createElement('script');x.src=u;x.onload=ok;x.onerror=()=>{x.remove();no()};document.head.appendChild(x)});
+async function fillDoc(d){
+ const f=decodeURIComponent(d.body.dataset.doc),el=(t,p,txt)=>{const e=d.createElement(t);if(txt)e.textContent=txt;p.appendChild(e);return e};
+ try{
+  const blob=LOCAL[f]?LOCAL[f].blob:await (await fetch(encodeURIComponent(f))).blob(),buf=await blob.arrayBuffer();
+  if(/pdf$/i.test(f)){
+   await loadPdf();const doc=await pdfjsLib.getDocument({data:buf,isEvalSupported:false}).promise;d.body.textContent='';
+   for(let n=1;n<=doc.numPages&&d.defaultView;n++){
+    const pg=await doc.getPage(n),one=pg.getViewport({scale:1}),vp=pg.getViewport({scale:Math.min(2.5,1400/one.width)}),box=el('div',d.body),c=el('canvas',box);
+    box.className='pg';c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+    for(const it of (await pg.getTextContent()).items){if(!it.str)continue;
+     const m=pdfjsLib.Util.transform(one.transform,it.transform),h=Math.hypot(m[2],m[3]),sp=el('span',box,it.str+' ');
+     sp.style.cssText=`left:${m[4]/one.width*100}%;top:${(m[5]-h*.85)/one.height*100}%;font-size:${h/one.width*100}cqw`;
+     if(sp.offsetWidth&&it.width)sp.style.transform=`scaleX(${it.width/one.width*box.clientWidth/sp.offsetWidth})`}
+   }
+  }else{
+   if(!window.JSZip)await script('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+   const z=await JSZip.loadAsync(buf),xml=async p=>new DOMParser().parseFromString(await z.file(p).async('string'),'application/xml'),all=(n,t)=>[...n.getElementsByTagName(t)];
+   const rels=async p=>{const o={};if(z.file(p))all(await xml(p),'Relationship').forEach(r=>o[r.getAttribute('Id')]=r.getAttribute('Target').replace(/^(\.\.\/|\/ppt\/)/,''));return o};
+   const main=await rels('ppt/_rels/presentation.xml.rels'),ids=all(await xml('ppt/presentation.xml'),'p:sldId').map(x=>main[x.getAttribute('r:id')]);
+   d.body.textContent='';let n=0;
+   for(const path of ids){
+    const x=await xml('ppt/'+path),r=await rels('ppt/'+path.replace('slides/','slides/_rels/')+'.rels'),sec=el('section',d.body),text=p=>all(p,'a:t').map(t=>t.textContent).join('');
+    sec.className='sl';el('small',sec,'Slide '+(++n));
+    all(x,'a:p').forEach(p=>{if(p.parentNode.parentNode.nodeName!=='a:tc'&&text(p))el('p',sec,text(p))});
+    all(x,'a:tbl').forEach(t=>{const tb=el('table',sec);all(t,'a:tr').forEach(tr=>{const row=el('tr',tb);all(tr,'a:tc').forEach(c=>el('td',row,text(c)))})});
+    for(const b of all(x,'a:blip')){const t=r[b.getAttribute('r:embed')],m=t&&/\.(png|jpe?g|gif|webp)$/i.exec(t),file=m&&z.file('ppt/'+t);if(file)el('img',sec).src=`data:image/${m[1].toLowerCase().replace('jpg','jpeg')};base64,`+await file.async('base64')}
+   }
+  }
+  document.dispatchEvent(new Event('docready'));
+ }catch(e){d.body.textContent='This file could not be opened. Check your internet connection, or use a .pdf or .pptx file (old .ppt is not supported).'}
+}
+
+/* ---------- my own files ---------- */
+const PROMPTS={note:`Turn the attached lecture into a study note as ONE complete self-contained HTML file. Cover every point in the lecture's order and add no invented facts. Use clear headings, short bullet points, tables for comparisons and bold coloured key terms. Design for phones: viewport meta, text 17px or larger, max width 720px, wide tables scroll sideways. Inline CSS only, no JavaScript, no external files. Draw simple diagrams as inline SVG. All text must be real selectable text. Output only the HTML code.`,
+exam:`Make 30 exam questions strictly from the attached lecture. Output ONLY valid JSON, no comments, in this shape: {"title":"Topic","duration":30,"questions":[ ... ]}. Use these question types:
+{"s":"A","q":"...","o":["w","x","y","z"],"a":0,"e":"why"}  (a counts from 0)
+{"s":"A","q":"...","o":["w","x","y"],"a":[0,2],"e":"why"}
+{"s":"A","q":"...","a":true,"e":"why"}
+{"s":"B","type":"short","q":"...","a":["answer","other spelling"]}
+{"s":"C","q":"Match each item.","pairs":[["left","right"],["left 2","right 2"]],"extra":["wrong choice"]}
+{"s":"D","type":"essay","q":"..."}`};
+function examFile(text){
+ const clean=v=>typeof v==='string'?v.replace(/<\/?[a-z!][^>]*>?/gi,''):Array.isArray(v)?v.map(clean):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,k==='img'?(/^data:image\/[a-z+]+;base64,[\w+\/=]+$/.test(x)?x:''):clean(x)])):v;
+ const x=clean(JSON.parse(text.slice(text.indexOf('{'),text.lastIndexOf('}')+1)));
+ if(!Array.isArray(x.questions)||!x.questions.length)throw 0;
+ x.id='mine-'+Date.now();delete x.lock;
+ return new Blob(['<script>addExam('+JSON.stringify(x).replace(/</g,'\\u003c')+')<\/script>']);
+}
+async function addMine(kind,name,blob){
+ const ext=(name.split('.').pop()||'').toLowerCase(),ok={nt:/^(html?|pdf|pptx)$/,ex:/^(html?|json|txt)$/,ak:/^(jpe?g|png|webp|gif|pdf)$/}[kind];
+ if(!ok.test(ext))throw new Error('That file type is not supported here.');
+ let title=name.replace(/\.[^.]+$/,'').replace(/^(nt|ex|ak)[-_. ]+/i,'')+' (mine)';
+ if(kind==='ex'){try{blob=examFile(await blob.text())}catch(e){throw new Error('The exam is not valid JSON. Use the exam prompt and copy the whole answer.')}}
+ await idb('readwrite',x=>x.put(blob,kind+'_'+title+'.'+(kind==='ex'?'html':ext)));
+}
+function myFiles(msg){
+ let o=$('#mf');if(!o){o=document.createElement('div');o.id='mf';document.body.appendChild(o)}
+ const pick=(k,t,a)=>`<label class="btn line">${t}<input type="file" hidden data-k="${k}" accept="${a}"></label>`;
+ o.innerHTML=`<div class="box"><div class="row"><b>My files (this device only)</b><button class="btn line" data-c="x">Close</button></div><p role="status">${esc(msg||'')}</p>
+ <div class="row">${pick('nt','Add note','.html,.htm,.pdf,.pptx')}${pick('ex','Add exam','.json,.txt,.html')}${pick('ak','Add Anki','image/*,.pdf')}</div>
+ <p>PDF and PowerPoint open fine, but <b>HTML notes are best</b> on a phone. Copy a prompt, give it to an AI with your lecture, then add the file or paste the answer below.</p>
+ <div class="row"><button class="btn line" data-c="note">Copy note prompt</button><button class="btn line" data-c="exam">Copy exam prompt</button></div>
+ <input class="ctl" id="mft" placeholder="Title"><textarea class="ctl" id="mfp" rows="4" placeholder="Paste the AI answer here"></textarea>
+ <div class="row"><button class="btn pri" data-c="nt">Save as note</button><button class="btn pri" data-c="ex">Save as exam</button></div>
+ ${Object.keys(LOCAL).map(n=>`<div class="row"><span>${esc(n.slice(3))}</span><button class="btn line" data-d="${esc(n)}">Delete</button></div>`).join('')}</div>`;
+ const done=async m=>{await loadCatalog();myFiles(m)};
+ o.onchange=async e=>{const i=e.target,f=i.files&&i.files[0];if(!f)return;try{await addMine(i.dataset.k,f.name,f);await done('Added ✓')}catch(x){myFiles(x.message||'Could not save. Storage may be full.')}};
+ o.onclick=async e=>{const c=e.target.dataset.c,n=e.target.dataset.d;
+  if(n){if(confirm('Delete this file from this device?')){await idb('readwrite',x=>x.delete(n));await done('Deleted')}return}
+  if(c==='x')o.remove();
+  else if(PROMPTS[c]){try{await navigator.clipboard.writeText(PROMPTS[c]);o.querySelector('[role=status]').textContent='Prompt copied ✓'}catch(x){const t=o.querySelector('#mfp');t.value=PROMPTS[c];t.select()}}
+  else if(c){let v=o.querySelector('#mfp').value.trim();if(!v)return;
+   if(c==='nt')v=v.replace(/^```\w*\s*|```$/g,'');
+   const t=o.querySelector('#mft').value.trim().replace(/[\\/]/g,'-')||'My '+(c==='nt'?'note':'exam');
+   try{await addMine(c,t+(c==='nt'?'.html':'.json'),new Blob([v],{type:c==='nt'?'text/html':'application/json'}));await done('Saved ✓')}catch(x){o.querySelector('[role=status]').textContent=x.message}}
+ };
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-mine]')){e.preventDefault();myFiles()}});
+addEventListener('hashchange',()=>{const o=$('#mf');if(o)o.remove()});
 function side(active){
  const open=window.innerWidth>760;
- return`<aside class="side soft"><details ${open?'open':''}><summary>Navigation</summary><ul><li><a href="#/">Home</a></li><li><a href="#/exams" class="${active?'':'on'}">My exams</a></li>${me&&me.guest?'':`<li><a href="#/results" class="${active==='results'?'on':''}">Exam results</a></li>`}<li><a href="#/notes" class="${active==='notes'?'on':''}">Notes</a></li><li><b>My exams</b><ul>${LIST.map(e=>`<li><a href="#/exam/${encodeURIComponent(e.id)}" class="${active===e.id?'on':''}">${esc(e.title)}</a></li>`).join('')}</ul></li></ul></details></aside>`;
+ return`<aside class="side soft"><details ${open?'open':''}><summary>Navigation</summary><ul><li><a href="#/">Home</a></li><li><a href="#/exams" class="${active?'':'on'}">My exams</a></li>${me&&me.guest?'':`<li><a href="#/results" class="${active==='results'?'on':''}">Exam results</a></li>`}<li><a href="#/notes" class="${active==='notes'?'on':''}">Notes</a></li><li><b>My exams</b><ul>${LIST.map(e=>`<li><a href="#/exam/${encodeURIComponent(e.id)}" class="${active===e.id?'on':''}">${esc(e.title)}</a></li>`).join('')}<li><a href="#" data-mine>+ My files</a></li></ul></li></ul></details></aside>`;
 }
 const paint=h=>{$('#main').innerHTML=h};
 
@@ -1458,7 +1549,8 @@ function hook(d){
 }
 hook(document);
 /* notes open in a frame; wait for each one to load */
-document.addEventListener('load',e=>{if(e.target.id==='nfr'&&e.target.contentDocument){hook(e.target.contentDocument);repaint()}},true);
+document.addEventListener('docready',()=>repaint());
+document.addEventListener('load',e=>{if(e.target.id==='nfr'&&e.target.contentDocument){const d=e.target.contentDocument;hook(d);repaint();if(d.body&&d.body.dataset.doc&&!d.body.dataset.done){d.body.dataset.done=1;fillDoc(d)}}},true);
 let wait;const watch=new MutationObserver(()=>{clearTimeout(wait);wait=setTimeout(()=>{watch.disconnect();if(!frame_()&&(get('hl')[page()]||[]).length&&!$('#main mark[data-hl]'))repaint();observe()},200)});
 const observe=()=>watch.observe($('#main'),{childList:true,subtree:true});observe();
 /* study button lives only in the full screen note view */
@@ -1519,6 +1611,8 @@ body.nfull .layout>section.box .nbar.up{transform:translateY(-110%)}
 #gs.min{left:50%;right:auto;transform:translateX(-50%);bottom:calc(34px + env(safe-area-inset-bottom,0px));height:auto;background:none;box-shadow:none;padding:0}
 #gs.min>:not(.gsp){display:none}
 #gs.min .gsp{display:block;max-width:52vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:0;border-radius:999px;padding:12px 18px;background:#1a73e8;color:#fff}
+#mf{position:fixed;inset:0;z-index:90;overflow:auto;background:#0008;padding:calc(12px + env(safe-area-inset-top,0px)) 12px}
+#mf .box{max-width:520px;margin:auto;background:var(--card)}#mf .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}#mf .row>b,#mf .row>span{flex:1;overflow-wrap:anywhere}#mf textarea,#mf input.ctl{width:100%;box-sizing:border-box;margin-top:6px}
 </style>
 </body>
 </html>
