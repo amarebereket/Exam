@@ -216,6 +216,22 @@ footer button{background:none;border:0;padding:0;color:inherit;text-decoration:u
 .bit{position:fixed;top:-14px;width:8px;height:14px;border-radius:3px;z-index:60;pointer-events:none;animation:fall 2.4s linear forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
 .gr{display:flex;align-items:center;gap:8px;margin-bottom:8px}.gr span{width:56px}.gr input{width:90px}
+.cards .course:not(:nth-child(4n+3)) .art{animation:coverdrift 6s linear infinite}
+.course:nth-child(4n+2){--size:39.6px}
+@keyframes coverdrift{to{background-position:var(--size) var(--size)}}
+.cards .course .art::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,#0000 35%,#fff6 50%,#0000 65%);animation:sheen 4s ease-in-out infinite}
+@keyframes sheen{0%,40%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.cards .course .art,.cards .course .art::after{animation:none!important}}
+.t5 .art{background-color:#ef6aa0}
+.akgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-top:12px}
+.akc{border:0;border-radius:16px;padding:0 0 8px;overflow:hidden;cursor:pointer;color:#fff;background:linear-gradient(145deg,hsl(var(--c) 65% 45%),hsl(calc(var(--c) + 50) 70% 38%))}
+.akc img,.akc .pdf{display:grid;place-items:center;width:100%;height:120px;object-fit:cover;font-size:28px;font-weight:700}.akc b,.akc small{display:block;padding:4px 8px 0}
+.akv{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;background:linear-gradient(160deg,#17123a,#0b2f45);color:#fff;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+.akv header,.akv footer{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px}.akv header b{flex:1}
+.akv button{border:0;border-radius:999px;min-width:44px;height:44px;padding:0 14px;font-size:17px;color:#fff;background:linear-gradient(135deg,#7b5cff,#e0559a)}
+.akv .stage{flex:1;overflow:auto;text-align:center}
+.akv .stage img{width:calc(100% * var(--z,1));max-width:none;height:calc(100% * var(--z,1));object-fit:contain;transform:rotate(var(--r,0deg))}
+.akv .stage canvas{display:block;width:calc(100% * var(--z,1));margin:0 auto 10px;background:#fff}
 </style>
 <style>
 /* home page */
@@ -641,7 +657,7 @@ function frame(){
  document.body.classList.toggle('onlogin',!me);
  $('#top').innerHTML=`<a class="brand" href="#/"><span class="mark">${esc(SITE.mark)}</span>${esc(SITE.name)}</a>`+(me?
  `<button class="user" data-act="menu" aria-haspopup="true" aria-expanded="${menuOpen}"><span class="nm">${esc(me.name)}</span><span class="ava">${esc(initials(me.name))}</span><span aria-hidden="true">▾</span></button>
- <div class="menu" ${menuOpen?'':'hidden'}><div class="who">${esc(me.name)}<br>${me.guest?'Guest mode · no results access':esc(me.id)+(me.section?' · Section '+esc(me.section):'')}</div><a href="#/">Home</a><a href="#/exams">My exams</a>${me.guest?'':'<a href="#/results">Exam results</a>'}<a href="#/notes">Notes</a><a href="#/timetable">Timetable</a><button data-act="theme">Theme: ${themeName()}</button><button data-act="logout">${me.guest?'Log in as a student':'Log out'}</button></div>`
+ <div class="menu" ${menuOpen?'':'hidden'}><div class="who">${esc(me.name)}<br>${me.guest?'Guest mode · no results access':esc(me.id)+(me.section?' · Section '+esc(me.section):'')}</div><a href="#/">Home</a><a href="#/exams">My exams</a>${me.guest?'':'<a href="#/results">Exam results</a>'}<a href="#/notes">Notes</a><a href="#/timetable">Timetable</a><a href="#/library">Anki visuals</a><button data-act="theme">Theme: ${themeName()}</button><button data-act="logout">${me.guest?'Log in as a student':'Log out'}</button></div>`
  :`<button class="btn line" data-act="theme">Theme: ${themeName()}</button>`);
  $('#foot').innerHTML=(me?`${me.guest?'You are browsing as <b>Guest</b> (<button data-act="logout">Log in as a student</button>)':`You are logged in as <b>${esc(me.name)}</b> (<button data-act="logout">Log out</button>)`}<br>`:'')+esc(SITE.footer);
 }
@@ -764,6 +780,52 @@ function timetablePage(){
  $$('.tl summary').forEach(x=>x.addEventListener('click',()=>{if(x.parentNode.parentNode.className==='now'&&!x.parentNode.open)confetti()}));
 }
 
+/* ---------- Anki visuals: images and PDFs named ak-Topic - Title.ext ---------- */
+const AK_RE=/^ak[-_. ]+(.+)\.(jpe?g|png|webp|gif|pdf)$/i,AK=[];
+let akFilter='all',akQuiz=false;
+const akMarks=()=>store.get('pcx:ak')||{};
+const akName=f=>f.match(AK_RE)[1].replace(/_/g,' ');
+function libraryPage(){
+ const m=akMarks(),list=AK.filter(f=>akFilter==='all'||(akFilter==='again'?m[f]==='again':!m[f]));
+ paint(head('Anki visuals',[['Home','#/'],['Anki visuals']])+`<section class="box"><div class="tools"><select class="ctl" id="akf" aria-label="Filter"><option value="all">All</option><option value="new">New</option><option value="again">Review again</option></select>
+ <button class="btn line" id="akq">${akQuiz?'Quiz mode: on':'Quiz mode: off'}</button><button class="btn pri" id="aks">Shuffle study</button></div>
+ ${list.length?`<div class="akgrid">${list.map((f,i)=>`<button class="akc" data-i="${i}" style="--c:${i*67%360}">${/pdf$/i.test(f)?'<span class="pdf">PDF</span>':`<img loading="lazy" alt="" src="${encodeURIComponent(f)}">`}<b>${akQuiz?'Card '+(i+1):esc(akName(f))}</b><small>${m[f]==='got'?'✅ Got it':m[f]==='again'?'🔁 Review again':'✨ New'}</small></button>`).join('')}</div>`:'<p>Nothing here yet. Send an image or PDF to the bot with a name such as <b>ak-Anatomy - Heart.jpg</b>.</p>'}</section>`);
+ $('#akf').value=akFilter;$('#akf').onchange=e=>{akFilter=e.target.value;libraryPage()};
+ $('#akq').onclick=()=>{akQuiz=!akQuiz;libraryPage()};
+ $('#aks').onclick=()=>{const d=list.slice().sort(()=>Math.random()-.5);if(d.length)viewer(d,0)};
+ $$('.akc').forEach(b=>b.onclick=()=>viewer(list,+b.dataset.i));
+}
+const loadPdf=()=>window.pdfjsLib?Promise.resolve():new Promise((ok,no)=>{const x=document.createElement('script'),u='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';x.src=u+'pdf.min.js';x.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc=u+'pdf.worker.min.js';ok()};x.onerror=()=>{x.remove();no()};document.head.appendChild(x)});
+function viewer(list,i){
+ const v=document.createElement('div');v.className='akv';v.setAttribute('role','dialog');document.body.appendChild(v);
+ let zoom=1,turn=0,job=0,x0=null;
+ const close=()=>{job++;v.remove();removeEventListener('keydown',keys);removeEventListener('hashchange',close);if(location.hash.startsWith('#/library'))libraryPage()};
+ const go=n=>{i=(n+list.length)%list.length;zoom=1;turn=0;show()};
+ const keys=e=>{if(e.key==='Escape')close();if(e.key==='ArrowRight')go(i+1);if(e.key==='ArrowLeft')go(i-1)};
+ const size=()=>{const st=v.querySelector('.stage');st.style.setProperty('--z',zoom);st.style.setProperty('--r',turn+'deg')};
+ async function show(){
+  const f=list[i],url=encodeURIComponent(f),isPdf=/pdf$/i.test(f),mine=++job;
+  v.innerHTML=`<header><button data-v="x" aria-label="Close">✕</button><b>${akQuiz?'What is this?':esc(akName(f))}</b><small>${i+1}/${list.length}</small></header>
+  <div class="stage">${isPdf?'<p>Loading PDF…</p>':`<img src="${url}" alt="${akQuiz?'Study image':esc(akName(f))}">`}</div>
+  <footer><button data-v="p" aria-label="Previous">‹</button><button data-v="-" aria-label="Zoom out">−</button><button data-v="+" aria-label="Zoom in">+</button>${isPdf?'':'<button data-v="t" aria-label="Rotate">⟳</button>'}<button data-v="n" aria-label="Next">›</button>
+  ${akQuiz?'<button data-v="s">Show answer</button>':''}<button data-v="again">🔁 Again</button><button data-v="got">✅ Got it</button></footer>`;
+  size();
+  if(!isPdf)return;
+  const st=v.querySelector('.stage');
+  try{await loadPdf();const doc=await pdfjsLib.getDocument({url,isEvalSupported:false}).promise;if(mine!==job)return;st.innerHTML='';
+   for(let p=1;p<=doc.numPages&&mine===job;p++){const pg=await doc.getPage(p),w=pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:Math.min(3,st.clientWidth*(devicePixelRatio||1)*1.5/w)}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;st.appendChild(c);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}
+  }catch(e){if(mine===job)st.innerHTML=`<p>The PDF could not be shown. <a href="${url}" target="_blank" rel="noopener">Open it directly</a></p>`}
+ }
+ v.onclick=e=>{const a=e.target.dataset.v;if(!a)return;
+  if(a==='x')close();else if(a==='p')go(i-1);else if(a==='n')go(i+1);else if(a==='t'){turn+=90;size()}
+  else if(a==='+'||a==='-'){zoom=Math.max(1,Math.min(4,zoom+(a==='+'?.5:-.5)));size()}
+  else if(a==='s')v.querySelector('header b').textContent=akName(list[i]);
+  else{const m=akMarks();m[list[i]]=a;store.set('pcx:ak',m);go(i+1)}};
+ v.ontouchstart=e=>{x0=zoom===1&&e.touches.length===1?e.touches[0].clientX:null};
+ v.ontouchend=e=>{if(x0===null)return;const d=e.changedTouches[0].clientX-x0;if(Math.abs(d)>70)go(i+(d<0?1:-1))};
+ addEventListener('keydown',keys);addEventListener('hashchange',close);show();
+}
+
 /* ---------- notes ---------- */
 /* ---------- exams and notes are separate files on this site ---------- */
 const FILE_RE=/^(ex|nt)[-_. ]+(.+?)\.html?$/i;
@@ -783,8 +845,9 @@ async function loadCatalog(){
   let raw,names;
   try{raw=await fetchText('files.json')}catch(e){throw new Error('The list of exams and notes (files.json) could not be loaded. Check your internet connection and try again.')}
   /* forgiving: if files.json has a small typing mistake (missing bracket, extra comma), read the quoted file names anyway */
-  try{names=JSON.parse(raw)}catch(e){names=[...raw.matchAll(/["']([^"'\n]+?\.html?)["']/gi)].map(m=>m[1])}
+  try{names=JSON.parse(raw)}catch(e){names=[...raw.matchAll(/["']([^"'\n]+?\.(?:html?|jpe?g|png|webp|gif|pdf))["']/gi)].map(m=>m[1])}
   if(!Array.isArray(names))throw new Error('files.json must be a list of file names.');
+  AK.length=0;AK.push(...names.map(n=>String(n).trim()).filter(n=>AK_RE.test(n)).reverse());
   const files=names.map(n=>String(n).trim()).filter(n=>FILE_RE.test(n));
   const exFiles=files.filter(f=>/^ex/i.test(f));
   const rsFiles=names.map(n=>String(n).trim()).filter(n=>/^rs[-_. ].+\.html?$/i.test(n));
@@ -906,13 +969,13 @@ function status(e){
 }
 function homePage(){
  const all=LIST.map(e=>({e,s:status(e)})),done=all.filter(x=>x.s.k==='done').length,going=all.filter(x=>x.s.k==='progress'),notes=Object.keys(noteById).length;
- const tile=(href,icon,cls,title,text)=>`<a class="tile ${cls}" href="${href}"><span class="art" aria-hidden="true">${icon}<img src="${cls==='t1'?'exams':cls==='t2'?'notes':cls==='t4'?'timetable':'results'}.jpg" alt="" onerror="this.remove()"></span><span class="tb"><b>${title}</b><small>${text}</small></span></a>`;
+ const tile=(href,icon,cls,title,text)=>`<a class="tile ${cls}" href="${href}"><span class="art" aria-hidden="true">${icon}<img src="${cls==='t1'?'exams':cls==='t2'?'notes':cls==='t4'?'timetable':cls==='t5'?'anki':'results'}.jpg" alt="" onerror="this.remove()"></span><span class="tb"><b>${title}</b><small>${text}</small></span></a>`;
  paint(`<div class="home">${problems.map(p=>`<div class="notice">${esc(p)}</div>`).join('')}${me.guest?'<div class="notice">You are using guest mode. Exam results are not available, and your progress is saved on this device only.</div>':''}
  <section class="hero"><h1>Welcome, ${esc(me.name.split(' ')[0])} 👋</h1><p>${esc(SITE.subtitle)}</p>
  <div class="stats"><div><b>${all.length}</b>Exams</div><div><b>${done}</b>Finished</div><div><b>${notes}</b>Notes</div></div></section>
  ${going.length?`<a class="resume" href="#/exam/${encodeURIComponent(going[0].e.id)}"><span>⏳ Continue: <b>${esc(going[0].e.title)}</b></span><span aria-hidden="true">→</span></a>`:''}
  ${todayCard()}
- <div class="tiles">${tile('#/exams','📝','t1','My exams','Take and review your exams')}${tile('#/notes','📚','t2','Lecture notes','Read your course notes')}${tile('#/timetable','🗓️','t4','Timetable','Weekly classes and course outline')}${me.guest?'':tile('#/results','🏆','t3','Exam results','See your marks')}</div></div>`);
+ <div class="tiles">${tile('#/exams','📝','t1','My exams','Take and review your exams')}${tile('#/notes','📚','t2','Lecture notes','Read your course notes')}${tile('#/timetable','🗓️','t4','Timetable','Weekly classes and course outline')}${tile('#/library','🧠','t5','Anki visuals','Study images and PDFs')}${me.guest?'':tile('#/results','🏆','t3','Exam results','See your marks')}</div></div>`);
 }
 function dashboard(){
  paint(head('My exams',[['Home','#/'],['My exams']])+problems.map(p=>`<div class="notice">${esc(p)}</div>`).join('')+(me.guest?'<div class="notice">You are using guest mode. You can take exams and read notes, but exam results are not available, and your progress is saved on this device only.</div>':'')+
@@ -1137,6 +1200,7 @@ function route(){
  if(p[0]==='results'){if(me.guest){location.replace('#/');return}exam=null;resultsPage();window.scrollTo(0,0);return}
  if(p[0]==='coord'){if(!isCoord()){location.replace('#/');return}exam=null;coordPage();window.scrollTo(0,0);return}
  if(p[0]==='timetable'){exam=null;timetablePage();window.scrollTo(0,0);return}
+ if(p[0]==='library'){exam=null;libraryPage();window.scrollTo(0,0);return}
  if(p[0]==='notes'){exam=null;notesPage();window.scrollTo(0,0);return}
  if(p[0]==='note'){const n=noteById[p[1]];if(!n){location.replace('#/notes');return}exam=null;notePage(n);window.scrollTo(0,0);return}
  if(p[0]==='exams'){exam=null;dashboard();window.scrollTo(0,0);return}
