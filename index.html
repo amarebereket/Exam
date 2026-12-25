@@ -807,7 +807,20 @@ function libraryPage(){
  $('#aks').onclick=()=>{const d=list.slice().sort(()=>Math.random()-.5);if(d.length)viewer(d,0)};
  $$('.akc').forEach(b=>b.onclick=()=>viewer(list,+b.dataset.i));
 }
-const loadPdf=()=>window.pdfjsLib?Promise.resolve():new Promise((ok,no)=>{const x=document.createElement('script'),u='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';x.src=u+'pdf.min.js';x.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc=u+'pdf.worker.min.js';ok()};x.onerror=()=>{x.remove();no()};document.head.appendChild(x)});
+/* keep the PDF and PowerPoint readers on the phone, so added files open offline */
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/',ZIPJS='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',libUrls={};
+const libDb=(mode,fn)=>new Promise((ok,no)=>{const o=indexedDB.open('pcx-libs',1);o.onupgradeneeded=()=>o.result.createObjectStore('l');o.onerror=()=>no(o.error);o.onsuccess=()=>{const t=o.result.transaction('l',mode),r=fn(t.objectStore('l'));t.oncomplete=()=>{o.result.close();ok(r.result)};t.onerror=t.onabort=()=>no(t.error)}});
+function libUrl(u){return libUrls[u]||(libUrls[u]=(async()=>{
+ let b=null;try{b=await libDb('readonly',x=>x.get(u))}catch(e){}
+ if(!b){const r=await fetch(u);if(!r.ok)throw new Error('download failed');b=await r.blob();try{await libDb('readwrite',x=>x.put(b,u))}catch(e){}}
+ return URL.createObjectURL(b)})().catch(e=>{delete libUrls[u];throw e}))}
+const saveReaders=()=>[PDFJS+'pdf.min.js',PDFJS+'pdf.worker.min.js',ZIPJS].forEach(u=>libUrl(u).catch(()=>{}));
+addEventListener('load',saveReaders);addEventListener('online',saveReaders);
+const loadPdf=async()=>{
+ if(window.pdfjsLib)return;
+ const main=await libUrl(PDFJS+'pdf.min.js'),worker=await libUrl(PDFJS+'pdf.worker.min.js');
+ await script(main);pdfjsLib.GlobalWorkerOptions.workerSrc=worker;
+};
 function viewer(list,i){
  const v=document.createElement('div');v.className='akv';v.setAttribute('role','dialog');document.body.appendChild(v);
  let zoom=1,turn=0,job=0,x0=null,wait=0,left=0,tick_,pinch=0;
@@ -985,11 +998,11 @@ async function fillDoc(d){
      if(sp.offsetWidth&&it.width)sp.style.transform=`scaleX(${it.width/one.width*box.clientWidth/sp.offsetWidth})`}
    }
   }else{
-   if(!window.JSZip)await script('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+   if(!window.JSZip)await script(await libUrl(ZIPJS));
    await drawPptx(d,buf);
   }
   document.dispatchEvent(new Event('docready'));
- }catch(e){d.body.textContent='This file could not be opened. Check your internet connection, or use a .pdf or .pptx file (old .ppt is not supported).'}
+ }catch(e){d.body.textContent=navigator.onLine?'This file could not be opened. It may be damaged, password protected, or an old .ppt file. Save it as .pptx or .pdf and add it again.':'Offline setup is not finished. Open the site once with internet, wait a few seconds, then try again.'}
 }
 
 /* slides drawn with their own positions, colours and fonts */
@@ -1614,6 +1627,8 @@ function hook(d){
  if(hooked.has(d))return;hooked.add(d);if(d!==document)selectSearch(d);
  if(d!==document)d.addEventListener('scroll',()=>{const y=d.scrollingElement.scrollTop;if(Math.abs(y-lastY)>6){bar(y<lastY);lastY=y}},{passive:true});
  d.addEventListener('click',tap,true);
+ /* a tap anywhere else closes the study menu */
+ d.addEventListener('pointerdown',e=>{if(!(e.target.closest&&e.target.closest('#fab')))fab.classList.remove('open')},true);
  d.addEventListener('scroll',show,{capture:true,passive:true});
  d.addEventListener('touchmove',show,{passive:true});
  d.addEventListener('selectionchange',()=>{const t=String(d.getSelection()).trim(),r=root();if(t&&r&&r.contains(d.getSelection().anchorNode)){last=t;show()}});
@@ -1686,5 +1701,6 @@ body.nfull .layout>section.box .nbar.up{transform:translateY(-110%)}
 #mf .box{max-width:520px;margin:auto;background:var(--card)}#mf .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}#mf .row>b,#mf .row>span{flex:1;overflow-wrap:anywhere}#mf textarea,#mf input.ctl{width:100%;box-sizing:border-box;margin-top:6px}
 #gsb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:74;max-width:80vw;white-space:nowrap;overflow:hidden;border:0;border-radius:999px;padding:12px 18px;background:#1a73e8;color:#fff;box-shadow:0 4px 14px #0006}#gsb[hidden]{display:none}
 </style>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
 </body>
 </html>
