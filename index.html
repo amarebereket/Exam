@@ -937,13 +937,13 @@ let noteUrl=null,noteTok=0;
 async function notePage(n){
  const tok=++noteTok;
  if(noteUrl){try{URL.revokeObjectURL(noteUrl)}catch(e){}noteUrl=null}
- paint(head(n.title,[['Home','#/'],['Notes','#/notes'],[n.title]])+`<div class="layout">${side('notes')}<section class="box"><div class="nbar"><h2 style="margin:0">${esc(n.title)}</h2><div class="actions"><a class="btn" href="#/notes">Back to notes</a><a class="btn line" id="nfull" target="_blank" rel="noopener" style="display:none">Open full screen</a></div></div><p id="nmsg">Loading note…</p><iframe class="nframe" id="nfr" title="${esc(n.title)}" sandbox="allow-same-origin" style="display:none"></iframe></section></div>`);
+ paint(head(n.title,[['Home','#/'],['Notes','#/notes'],[n.title]])+`<div class="layout">${side('notes')}<section class="box"><div class="nbar"><h2 style="margin:0">${esc(n.title)}</h2><div class="actions"><a class="btn" href="#/notes">Back to notes</a><button class="btn line" id="nfull" type="button" style="display:none">Open full screen</button></div></div><p id="nmsg">Loading note…</p><iframe class="nframe" id="nfr" title="${esc(n.title)}" sandbox="allow-same-origin" style="display:none"></iframe></section></div>`);
  try{
   const h=noteHtml(await fetchText(encodeURIComponent(n.file)));
   if(tok!==noteTok||!$('#nfr'))return;
   try{noteUrl=URL.createObjectURL(new Blob([h],{type:'text/html'}))}catch(e){}
   const fr=$('#nfr');fr.srcdoc=h;fr.style.display='';$('#nmsg').hidden=true;
-  const a=$('#nfull');if(a&&noteUrl){a.href=noteUrl;a.style.display=''}
+  const a=$('#nfull');if(a)a.style.display=''
  }catch(e){if(tok===noteTok&&$('#nmsg'))$('#nmsg').textContent='This note could not be loaded. Check your internet connection and try again.'}
 }
 function side(active){
@@ -1286,8 +1286,9 @@ const title=()=>($('#main h1')||$('#main h2')||{textContent:'Home'}).textContent
 const frame_=()=>$('#nfr');
 const root=()=>{const f=frame_();return f?f.contentDocument&&f.contentDocument.body:$('#main')};
 
+const isFull=()=>document.body.classList.contains('nfull');
 function show(){
- if(!me){fab.classList.add('hide');return}
+ if(!me||!isFull()){fab.classList.add('hide');return}
  fab.classList.remove('hide');clearTimeout(timer);
  timer=setTimeout(()=>{if(!fab.classList.contains('open')&&!pen&&!$('#sheet'))fab.classList.add('hide')},2500);
 }
@@ -1378,7 +1379,21 @@ hook(document);
 document.addEventListener('load',e=>{if(e.target.id==='nfr'&&e.target.contentDocument){hook(e.target.contentDocument);repaint()}},true);
 let wait;const watch=new MutationObserver(()=>{clearTimeout(wait);wait=setTimeout(()=>{watch.disconnect();if(!frame_()&&(get('hl')[page()]||[]).length&&!$('#main mark[data-hl]'))repaint();observe()},200)});
 const observe=()=>watch.observe($('#main'),{childList:true,subtree:true});observe();
-addEventListener('hashchange',()=>{closeSheet();setPen(false);fab.classList.remove('open');last='';show()});
+/* study button lives only in the full screen note view */
+function setFull(on){
+ document.body.classList.toggle('nfull',on);
+ const b=$('#nfull');if(b)b.textContent=on?'Exit full screen':'Open full screen';
+ if(!on){closeSheet();setPen(false);fab.classList.remove('open')}
+ show();
+}
+const leaveFull=()=>{if(history.state&&history.state.nfull)history.back();else setFull(false)};
+document.addEventListener('click',e=>{
+ if(!e.target.closest('#nfull'))return;
+ if(isFull())leaveFull();else{history.pushState({nfull:1},'');setFull(true)}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&isFull())leaveFull()});
+addEventListener('popstate',()=>{if(isFull())setFull(false)});
+addEventListener('hashchange',()=>{last='';setFull(false)});
 show();
 })();
 
@@ -1387,6 +1402,11 @@ show();
 <style>
 #fab{position:fixed;right:16px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:70;width:58px;height:58px;transition:opacity .3s,transform .3s}
 #fab.hide{opacity:0;transform:scale(.3);pointer-events:none}
+body:not(.nfull) :is(#fab,#sheet,#penbar){display:none!important}
+body.nfull{overflow:hidden}
+body.nfull .layout>section.box{position:fixed;inset:0;z-index:65;margin:0;border:0;border-radius:0;display:flex;flex-direction:column;padding:calc(8px + env(safe-area-inset-top,0px)) 8px calc(8px + env(safe-area-inset-bottom,0px))}
+body.nfull .nframe{flex:1;height:auto;min-height:0}
+body.nfull .nbar a{display:none}
 #fab button{position:absolute;border:0;border-radius:50%;color:#fff;font-size:22px;cursor:pointer;box-shadow:0 6px 18px #0006}
 #fab .main{inset:0;background:linear-gradient(135deg,#0f6cbf,#7b5cff);font-size:30px;transition:transform .35s}
 #fab.open .main{transform:rotate(135deg)}
