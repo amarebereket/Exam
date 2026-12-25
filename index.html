@@ -205,6 +205,17 @@ footer button{background:none;border:0;padding:0;color:inherit;text-decoration:u
 .course:nth-child(4n+2){--shape:repeating-linear-gradient(45deg,#fff3 0 12px,#0000 12px 28px);--size:auto}
 .course:nth-child(4n+3){--shape:repeating-radial-gradient(circle at 100% 0,#fff3 0 10px,#0000 10px 26px);--size:100%}
 .course:nth-child(4n){--shape:conic-gradient(#fff3 25%,#0000 0 50%,#fff3 0 75%,#0000 0);--size:48px}
+.t4 .art{background-color:#8b7cf0}.today small{display:block;color:var(--mut)}
+.tl{list-style:none;padding:0;margin:0}.tl li{position:relative;padding:0 0 18px 44px}
+.tl li::before{content:"";position:absolute;left:4px;top:2px;width:14px;height:14px;border-radius:50%;border:5px solid var(--line)}
+.tl li::after{content:"";position:absolute;left:15px;top:30px;bottom:2px;width:3px;background:var(--line)}
+.tl .past::before,.tl .now::before{border-color:var(--pri)}.tl .past::after{background:var(--pri)}.tl .now::before{box-shadow:0 0 0 6px var(--pri-soft)}
+.tl summary{cursor:pointer}.tl summary b{color:var(--pri)}.tl small{display:block;color:var(--mut)}
+.day{padding:8px 10px;margin-top:6px;border-radius:8px;background:var(--soft)}.day.on{background:var(--pri-soft);border-left:4px solid var(--pri)}
+.wt{margin-bottom:10px}.role{padding:6px 0;border-bottom:1px solid var(--line)}.box h3{margin:18px 0 8px}
+.bit{position:fixed;top:-14px;width:8px;height:14px;border-radius:3px;z-index:60;pointer-events:none;animation:fall 2.4s linear forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+.gr{display:flex;align-items:center;gap:8px;margin-bottom:8px}.gr span{width:56px}.gr input{width:90px}
 </style>
 <style>
 /* home page */
@@ -630,7 +641,7 @@ function frame(){
  document.body.classList.toggle('onlogin',!me);
  $('#top').innerHTML=`<a class="brand" href="#/"><span class="mark">${esc(SITE.mark)}</span>${esc(SITE.name)}</a>`+(me?
  `<button class="user" data-act="menu" aria-haspopup="true" aria-expanded="${menuOpen}"><span class="nm">${esc(me.name)}</span><span class="ava">${esc(initials(me.name))}</span><span aria-hidden="true">▾</span></button>
- <div class="menu" ${menuOpen?'':'hidden'}><div class="who">${esc(me.name)}<br>${me.guest?'Guest mode · no results access':esc(me.id)+(me.section?' · Section '+esc(me.section):'')}</div><a href="#/">Home</a><a href="#/exams">My exams</a>${me.guest?'':'<a href="#/results">Exam results</a>'}<a href="#/notes">Notes</a><button data-act="theme">Theme: ${themeName()}</button><button data-act="logout">${me.guest?'Log in as a student':'Log out'}</button></div>`
+ <div class="menu" ${menuOpen?'':'hidden'}><div class="who">${esc(me.name)}<br>${me.guest?'Guest mode · no results access':esc(me.id)+(me.section?' · Section '+esc(me.section):'')}</div><a href="#/">Home</a><a href="#/exams">My exams</a>${me.guest?'':'<a href="#/results">Exam results</a>'}<a href="#/notes">Notes</a><a href="#/timetable">Timetable</a><button data-act="theme">Theme: ${themeName()}</button><button data-act="logout">${me.guest?'Log in as a student':'Log out'}</button></div>`
  :`<button class="btn line" data-act="theme">Theme: ${themeName()}</button>`);
  $('#foot').innerHTML=(me?`${me.guest?'You are browsing as <b>Guest</b> (<button data-act="logout">Log in as a student</button>)':`You are logged in as <b>${esc(me.name)}</b> (<button data-act="logout">Log out</button>)`}<br>`:'')+esc(SITE.footer);
 }
@@ -671,6 +682,86 @@ function coordPage(){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['<meta charset="utf-8">\n<script>\naddResult('+JSON.stringify(sheet,null,1)+');\n<\/script>\n'],{type:'text/html'}));
   a.download='rs-'+title.replace(/[\\/:*?"<>|]/g,'-')+'.html';document.body.appendChild(a);a.click();a.remove();
   say('Saved '+n+' mark(s) to '+a.download+'. Lines without a mark were left unchanged.')};
+}
+
+/* ---------- timetable and course outline ---------- */
+/* each week: who has the morning on each day (A = sec A&C, B = sec B, small letter = 2 hour class, - = none), then the 5 topics */
+const TT=`ABAbA|Curriculum introduction|History of medicine|Introduction to anatomy|Determinants of health|Tour of basic science labs
+ABABB|Introduction to physiology|Cell, body fluid and membrane physiology|Introduction to biochemistry and cells|Determinants of health; medical ethics|Lab: cell and transport simulations
+ABAbA|Histology: epithelial and connective tissue|Integumentary and skeletal systems|Muscular and circulatory systems|Determinants of health|Bone types and histology slides
+ABAbB|Blood vessels; respiratory system|Renal and reproductive systems|Digestive and endocrine systems|Determinants of health|Lab: body systems
+ABBbA|Anatomy of the nervous system|Physiology of the nervous system|Muscle physiology|Determinants of health|Lab: endocrine and nervous systems
+aBAbB|Principles of medical ethics|General embryology: gametes to week 3|Embryology: week 3 to birth, placenta|Determinants of health|Lab: embryology and action potentials
+ABabA|Body cavities and birth defects|Amino acids and proteins (3 h)|Physicians and patients|Determinants of health|Lab: embryology
+ABAbB|Carbohydrates|Lipids; smooth muscle physiology|Basic enzymology|Determinants of health|Lab: biomolecules and enzymes
+ABAbA|Pathology: cell injury and adaptation|Acute and chronic inflammation|Tissue repair and fibrosis|Determinants of health|Lab: pathology slides
+ABAbB|Hemodynamic disorders and shock|Genetic diseases; physicians and society|Cell cycle; free radicals|Determinants of health|Lab: hemodynamics and cell cycle
+ABAbA|Molecular genetics|Neoplasia|Neoplasia (continued)|Determinants of health|Lab: genetics and carcinogenesis
+ABAbB|Neoplasia (continued)|Microbiology and the microbial cell|Microbial genetics, bacteria, growth|Determinants of health|Lab: staining techniques
+ABABA|Cultivation; normal flora|Virology|Mycology|Diagnostic microbiology|Medical research ethics
+ABAbB|Sterilization and infection prevention|Parasitology|Immune system: introduction|Determinants of health|Lab: parasite identification
+ABABA|Cells and organs of immunity|Innate and adaptive immunity|Pharmacology introduction; MHC|Pharmacokinetics|Lab: drug kinetics
+ABABB|Transplant and tumor immunology|Pharmacodynamics|Drug interaction and development|Diseases of the immune system|Lab: drug administration
+ABABA|Adverse drug reactions; autonomic drugs|Autonomic nervous system pharmacology|Autonomic drugs; antimicrobials|Antimicrobial mechanisms|Lab: membrane transport and drugs
+ABAbB|Cancer biomarkers; antineoplastics|Resistance; immunological diagnosis|First aid|Determinants of health|Lab: antimicrobial action
+AB-bA|Drug toxicity and poisoning|Immunological diagnosis (ELISA, flow cytometry)|Independent learning|Determinants of health|Lab: antimicrobial action
+-----|Study break|Study break|Study break|Written exam|OSPE / OSCE`.split('\n').map(l=>l.split('|'));
+const START=new Date(2026,8,21),DAY=864e5,ECM=['Meskerem','Tikimt','Hidar','Tahsas','Tir','Yekatit'];
+const ttDate=(w,d)=>new Date(2026,8,21+w*7+d),since=d=>Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-START)/DAY);
+const fmtD=d=>{const n=since(d)+10;return d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+' ('+ECM[Math.floor(n/30)]+' '+(n%30+1)+')'};
+/* lecture hours per week (without Determinants of Health and labs) */
+const HRS=[12,14,12,12,12,10,9,12,12,12,12,12,18,12,16,16,16,12,8,0];
+const hrs=(a,b)=>HRS.slice(a-1,b).reduce((x,y)=>x+y,0);
+/* name, exam week, day (0 = Monday), first and last week covered, questions */
+const MIDS=[1,2,3,4].map(i=>({t:'Mid '+i,w:4*i+1,d:4,a:4*i-3,b:4*i,q:3*hrs(4*i-3,4*i)}));
+const FINAL={t:'Final',w:20,d:3,a:1,b:19,q:3*hrs(17,19)+hrs(1,19)};
+const nextExam=()=>[...MIDS,FINAL].find(x=>since(ttDate(x.w-1,x.d))>=since(new Date()));
+function examsTab(){
+ const next=nextExam();
+ return`${[...MIDS,FINAL].map(x=>{const left=since(ttDate(x.w-1,x.d))-since(new Date());return`<div class="day ${x===next?'on':''}"><small>${fmtD(ttDate(x.w-1,x.d))} · ${left<0?'done':left===0?'today':'in '+left+' days'}</small><b>${x.t}: ${x.q} questions</b><small>${x===FINAL?`Weeks 17–19: ${hrs(17,19)} h × 3 = ${3*hrs(17,19)}, plus weeks 1–19: ${hrs(1,19)} h × 1 = ${hrs(1,19)}`:`Weeks ${x.a}–${x.b}: ${hrs(x.a,x.b)} h × 3`}</small></div>`}).join('')}
+ <p class="count">Estimates from the outline. The real paper may differ.</p>
+ <h3>My grade</h3><p class="count">The 4 mids together count 70% and the final 30%.</p>${[...MIDS,FINAL].map((x,i)=>`<div class="gr"><span>${x.t}</span><input class="ctl" id="s${i}" inputmode="decimal" aria-label="${x.t} score" placeholder="score">/<input class="ctl" id="o${i}" inputmode="decimal" aria-label="${x.t} out of" value="${x.q}"></div>`).join('')}<p id="gt" role="status"></p>`;
+}
+function gradeCalc(){
+ const key='pcx:grade:'+me.id,saved=store.get(key)||{};
+ if(!me.guest&&RESULTS.length){const k=resultKey(me.id);['intromed-mid1','intromed-mid2'].forEach((id,i)=>{const r=RESULTS.find(x=>x.id===id),m=r&&readResult(r,k);if(m&&m.m!==null){$('#s'+i).value=m.m;$('#o'+i).value=r.outOf}})}
+ Object.entries(saved).forEach(([id,v])=>{const el=$('#'+id);if(el&&v!=='')el.value=v});
+ const run=()=>{let got=0,of=0,f=null;for(let i=0;i<5;i++){const a=$('#s'+i).value.trim(),b=+$('#o'+i).value;if(a===''||!(b>0)||!(+a>=0)||+a>b)continue;if(i<4){got+=+a;of+=b}else f=+a/b}
+  $('#gt').innerHTML=(of?`Mids so far: <b>${(100*got/of).toFixed(1)}%</b>, worth <b>${(70*got/of).toFixed(1)} of 70</b>.`:'Enter a score to see your total.')+(of&&f!==null?` Total with final: <b>${(70*got/of+30*f).toFixed(1)} of 100</b>.`:'')};
+ $$('.gr input').forEach(el=>el.oninput=()=>{saved[el.id]=el.value;store.set(key,saved);run()});run();
+}
+const sec=()=>store.get('pcx:sec')||(me&&me.section==='B'?'B':'A');
+const slot=c=>{if(c==='-')return'';const am=(c.toUpperCase()==='A')===(sec()!=='B'),short=c!==c.toUpperCase();return am?'8:10 AM – '+(short?'9:50 AM':'12:00'):'1:30 – '+(short?'3:10 PM':'5:05 PM')};
+function todayCard(){
+ const n=since(new Date()),w=Math.floor(n/7),d=((n%7)+7)%7,x=nextExam(),left=x?since(ttDate(x.w-1,x.d))-n:-1;
+ const i=n<0||w>19?null:d<5?[w,d]:w<19?[w+1,0]:null;
+ return i?`<a class="resume today" href="#/timetable"><span><small>${d<5?'Today':'Next class'} · week ${i[0]+1}</small><b>${esc(TT[i[0]][i[1]+1])}</b><small>${slot(TT[i[0]][0][i[1]])}${left>0?' · '+x.t+' in '+left+' days':left===0?' · '+x.t+' is today':''}</small></span></a>`:'';
+}
+function confetti(){
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+ for(let i=0;i<36;i++){const p=document.createElement('i');p.className='bit';p.style.cssText=`left:${Math.random()*100}vw;background:hsl(${i*47} 85% 60%);animation-delay:${Math.random()*.6}s`;document.body.appendChild(p);setTimeout(()=>p.remove(),3200)}
+}
+let ttTab='plan';
+function timetablePage(){
+ const n=since(new Date()),now=Math.floor(n/7),pct=Math.max(0,Math.min(100,Math.round(n/137*100)));
+ const tabs=[['plan','Timetable'],['exams','Exams and grade'],['outline','Course outline']].map(t=>`<button class="btn ${ttTab===t[0]?'pri':'line'}" data-tab="${t[0]}">${t[1]}</button>`).join('');
+ let body;
+ if(ttTab==='plan')body=`<div class="meter"><i style="width:${pct}%"></i></div><p class="count">${pct}% of the module done</p>
+ <div class="tools"><select class="ctl" id="tsec" aria-label="Section"><option value="A">Section A and C</option><option value="B">Section B</option></select><input class="ctl" id="tq" placeholder="Search a topic" aria-label="Search a topic"></div>
+ <ol class="tl">${TT.map((r,w)=>`<li class="${w<now?'past':w===now?'now':''}"><details ${w===Math.max(0,now)?'open':''}><summary><b>Week ${w+1}</b><small>${fmtD(ttDate(w,0))} – ${fmtD(ttDate(w,4))}</small>${MIDS.filter(x=>x.w===w+1).map(x=>`<small><b>📝 ${x.t} on Friday (weeks ${x.a}–${x.b})</b></small>`).join('')}</summary>${r.slice(1).map((t,d)=>`<div class="day ${since(ttDate(w,d))===n?'on':''}"><small>${fmtD(ttDate(w,d))} ${slot(r[0][d])}</small>${esc(t)}</div>`).join('')}</details></li>`).join('')}</ol>
+ <p class="count">From the module outline. Holidays and split sessions may change times.</p>`;
+ else if(ttTab==='exams')body=examsTab();
+ else body=`<h3>Introduction to Medicine (INMD-2011)</h3><p>33 ECTS, 20 weeks. The medical profession, ethics and law, basic biomedical sciences, history taking, physical examination and first aid.</p>
+ <h3>Assessment</h3><p>4 mid exams: 70% together. Final exam: 30%.</p>
+ <h3>By the end you should be a</h3>${[['Medical expert','Explain cells, biomolecules, tissues, body systems, pathology, microbes, immunity and drugs; take a history, examine and give first aid.'],['Communicator','Listen and respond clearly to patients and families.'],['Collaborator','Work in a team, support classmates and share knowledge.'],['Leader','Take initiative and plan your own learning.'],['Scholar','Ask critical questions and take part in research.'],['Professional','Practise ethically, with compassion and good time management.']].map(a=>`<details class="role"><summary>${a[0]}</summary><p>${a[1]}</p></details>`).join('')}
+ <h3>Main books</h3><p>Tortora (anatomy and physiology), Gray’s Anatomy, Guyton and Hall, Lehninger, Robbins, Levinson, Kuby, Katzung, Bates.</p>`;
+ paint(head('Timetable',[['Home','#/'],['Timetable']])+`<section class="box"><div class="actions">${tabs}</div>${body}</section>`);
+ $$('[data-tab]').forEach(b=>b.onclick=()=>{ttTab=b.dataset.tab;timetablePage()});
+ if(ttTab==='exams')gradeCalc();
+ const q=$('#tq');if(!q)return;
+ $('#tsec').value=sec();$('#tsec').onchange=e=>{store.set('pcx:sec',e.target.value);timetablePage()};
+ q.oninput=()=>{const v=q.value.trim().toLowerCase();$$('.tl>li').forEach(li=>{const hit=li.textContent.toLowerCase().includes(v);li.hidden=!hit;if(v)li.firstElementChild.open=hit})};
+ $$('.tl summary').forEach(x=>x.addEventListener('click',()=>{if(x.parentNode.parentNode.className==='now'&&!x.parentNode.open)confetti()}));
 }
 
 /* ---------- notes ---------- */
@@ -815,12 +906,13 @@ function status(e){
 }
 function homePage(){
  const all=LIST.map(e=>({e,s:status(e)})),done=all.filter(x=>x.s.k==='done').length,going=all.filter(x=>x.s.k==='progress'),notes=Object.keys(noteById).length;
- const tile=(href,icon,cls,title,text)=>`<a class="tile ${cls}" href="${href}"><span class="art" aria-hidden="true">${icon}<img src="${cls==='t1'?'exams':cls==='t2'?'notes':'results'}.jpg" alt="" onerror="this.remove()"></span><span class="tb"><b>${title}</b><small>${text}</small></span></a>`;
+ const tile=(href,icon,cls,title,text)=>`<a class="tile ${cls}" href="${href}"><span class="art" aria-hidden="true">${icon}<img src="${cls==='t1'?'exams':cls==='t2'?'notes':cls==='t4'?'timetable':'results'}.jpg" alt="" onerror="this.remove()"></span><span class="tb"><b>${title}</b><small>${text}</small></span></a>`;
  paint(`<div class="home">${problems.map(p=>`<div class="notice">${esc(p)}</div>`).join('')}${me.guest?'<div class="notice">You are using guest mode. Exam results are not available, and your progress is saved on this device only.</div>':''}
  <section class="hero"><h1>Welcome, ${esc(me.name.split(' ')[0])} 👋</h1><p>${esc(SITE.subtitle)}</p>
  <div class="stats"><div><b>${all.length}</b>Exams</div><div><b>${done}</b>Finished</div><div><b>${notes}</b>Notes</div></div></section>
  ${going.length?`<a class="resume" href="#/exam/${encodeURIComponent(going[0].e.id)}"><span>⏳ Continue: <b>${esc(going[0].e.title)}</b></span><span aria-hidden="true">→</span></a>`:''}
- <div class="tiles">${tile('#/exams','📝','t1','My exams','Take and review your exams')}${tile('#/notes','📚','t2','Lecture notes','Read your course notes')}${me.guest?'':tile('#/results','🏆','t3','Exam results','See your marks')}</div></div>`);
+ ${todayCard()}
+ <div class="tiles">${tile('#/exams','📝','t1','My exams','Take and review your exams')}${tile('#/notes','📚','t2','Lecture notes','Read your course notes')}${tile('#/timetable','🗓️','t4','Timetable','Weekly classes and course outline')}${me.guest?'':tile('#/results','🏆','t3','Exam results','See your marks')}</div></div>`);
 }
 function dashboard(){
  paint(head('My exams',[['Home','#/'],['My exams']])+problems.map(p=>`<div class="notice">${esc(p)}</div>`).join('')+(me.guest?'<div class="notice">You are using guest mode. You can take exams and read notes, but exam results are not available, and your progress is saved on this device only.</div>':'')+
@@ -1044,6 +1136,7 @@ function route(){
  const e=byId[p[1]];
  if(p[0]==='results'){if(me.guest){location.replace('#/');return}exam=null;resultsPage();window.scrollTo(0,0);return}
  if(p[0]==='coord'){if(!isCoord()){location.replace('#/');return}exam=null;coordPage();window.scrollTo(0,0);return}
+ if(p[0]==='timetable'){exam=null;timetablePage();window.scrollTo(0,0);return}
  if(p[0]==='notes'){exam=null;notesPage();window.scrollTo(0,0);return}
  if(p[0]==='note'){const n=noteById[p[1]];if(!n){location.replace('#/notes');return}exam=null;notePage(n);window.scrollTo(0,0);return}
  if(p[0]==='exams'){exam=null;dashboard();window.scrollTo(0,0);return}
