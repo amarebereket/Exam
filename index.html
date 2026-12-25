@@ -966,7 +966,7 @@ async function notePage(n){
 }
 
 /* ---------- PDF and PowerPoint notes ---------- */
-function docShell(f){return `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:8px;background:#e9ecef;color:#111;font:17px/1.5 system-ui,sans-serif}.pg{position:relative;margin:0 auto 10px;container-type:inline-size;background:#fff}.pg canvas{width:100%;display:block}.pg span{position:absolute;color:transparent;white-space:pre;line-height:1;transform-origin:0 0}.sl{background:#fff;border-radius:10px;padding:14px;margin-bottom:10px}.sl img{max-width:100%}.sl table{border-collapse:collapse;display:block;overflow-x:auto}.sl td{border:1px solid #999;padding:4px 8px}.sl small{color:#777}</style></head><body data-doc="${encodeURIComponent(f)}"><p>Opening…</p></body></html>`}
+function docShell(f){return `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:8px;background:#e9ecef;color:#111;font:17px/1.5 system-ui,sans-serif}.pg{position:relative;margin:0 auto 10px;container-type:inline-size;background:#fff}.pg img{width:100%;height:auto;display:block}.pg span{mix-blend-mode:multiply}.pg span::selection{color:transparent;background:#1a73e855}.pg span *{color:transparent!important}.pg span{position:absolute;color:transparent;white-space:pre;line-height:1;transform-origin:0 0}.sl{background:#fff;border-radius:10px;padding:14px;margin-bottom:10px}.sl img{max-width:100%}.sl table{border-collapse:collapse;display:block;overflow-x:auto}.sl td{border:1px solid #999;padding:4px 8px}.sl small{color:#777}</style></head><body data-doc="${encodeURIComponent(f)}"><p>Opening…</p></body></html>`}
 const script=u=>new Promise((ok,no)=>{const x=document.createElement('script');x.src=u;x.onload=ok;x.onerror=()=>{x.remove();no()};document.head.appendChild(x)});
 async function fillDoc(d){
  const f=decodeURIComponent(d.body.dataset.doc),el=(t,p,txt)=>{const e=d.createElement(t);if(txt)e.textContent=txt;p.appendChild(e);return e};
@@ -975,8 +975,10 @@ async function fillDoc(d){
   if(/pdf$/i.test(f)){
    await loadPdf();const doc=await pdfjsLib.getDocument({data:buf,isEvalSupported:false}).promise;d.body.textContent='';
    for(let n=1;n<=doc.numPages&&d.defaultView;n++){
-    const pg=await doc.getPage(n),one=pg.getViewport({scale:1}),vp=pg.getViewport({scale:Math.min(2.5,1400/one.width)}),box=el('div',d.body),c=el('canvas',box);
+    const pg=await doc.getPage(n),one=pg.getViewport({scale:1}),vp=pg.getViewport({scale:Math.min(2.5,1400/one.width)}),box=el('div',d.body),c=document.createElement('canvas');
     box.className='pg';c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+    /* the note frame blocks scripts, which leaves canvases blank there: show a picture instead */
+    const img=el('img',box);img.alt='Page '+n;img.width=c.width;img.height=c.height;img.src=c.toDataURL('image/jpeg',.9);c.width=c.height=0;
     for(const it of (await pg.getTextContent()).items){if(!it.str)continue;
      const m=pdfjsLib.Util.transform(one.transform,it.transform),h=Math.hypot(m[2],m[3]),sp=el('span',box,it.str+' ');
      sp.style.cssText=`left:${m[4]/one.width*100}%;top:${(m[5]-h*.85)/one.height*100}%;font-size:${h/one.width*100}cqw`;
