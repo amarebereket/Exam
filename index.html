@@ -979,7 +979,7 @@ async function notePage(n){
 }
 
 /* ---------- PDF and PowerPoint notes ---------- */
-function docShell(f){return `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:8px;background:#e9ecef;color:#111;font:17px/1.5 system-ui,sans-serif}.pg{position:relative;margin:0 auto 10px;container-type:inline-size;background:#fff}.pg img{width:100%;height:auto;display:block}.pg span{mix-blend-mode:multiply}.pg span::selection{color:transparent;background:#1a73e855}.pg span *{color:transparent!important}.pg span{position:absolute;color:transparent;white-space:pre;line-height:1;transform-origin:0 0}.sl{position:relative;overflow:hidden;container-type:inline-size;background:#fff;color:#000;margin:2px 0 14px;font-family:Calibri,Carlito,sans-serif;-webkit-text-size-adjust:none;text-size-adjust:none}.sh{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;white-space:pre-wrap;overflow-wrap:break-word}.sh>img{width:100%;height:100%}.sl table{border-collapse:collapse;width:100%}.sl td{border:.15cqw solid #fff;vertical-align:top}body>small{display:block}small{color:#666}</style></head><body data-doc="${encodeURIComponent(f)}"><p>Opening…</p></body></html>`}
+function docShell(f){return `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:8px;background:#e9ecef;color:#111;font:17px/1.5 system-ui,sans-serif}.pg{position:relative;margin:0 auto 10px;container-type:inline-size;background:#fff}.pg img{width:100%;height:auto;display:block}.pg span{mix-blend-mode:multiply}.pg span::selection{color:transparent;background:#1a73e855}.pg span *{color:transparent!important}.pg span{position:absolute;color:transparent;white-space:pre;line-height:1;transform-origin:0 0}.sl{position:relative;overflow:hidden;container-type:inline-size;background:#fff;color:#000;margin:2px 0 14px;font-family:Calibri,Carlito,sans-serif;-webkit-text-size-adjust:none;text-size-adjust:none}.sh{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;white-space:pre-wrap;overflow-wrap:break-word}.sh>img{width:100%;height:100%}.sl table{border-collapse:collapse;width:100%}.sl td{border:.15cqw solid #fff;vertical-align:top}body>small{display:block}.sl,.pg,body>small{-webkit-user-select:none;user-select:none}.sl span,.sl td,.pg span{-webkit-user-select:text;user-select:text}*{-webkit-tap-highlight-color:transparent}small{color:#666}</style></head><body data-doc="${encodeURIComponent(f)}"><p>Opening…</p></body></html>`}
 const script=u=>new Promise((ok,no)=>{const x=document.createElement('script');x.src=u;x.onload=ok;x.onerror=()=>{x.remove();no()};document.head.appendChild(x)});
 async function fillDoc(d){
  const f=decodeURIComponent(d.body.dataset.doc),el=(t,p,txt)=>{const e=d.createElement(t);if(txt)e.textContent=txt;p.appendChild(e);return e};
@@ -1584,9 +1584,9 @@ function notes(){
  s.querySelectorAll('[data-k]').forEach(a=>a.onclick=()=>{closeSheet();location.hash=a.dataset.k});
 }
 function askAI(){
- const s=sheet(`<b>Ask AI</b><textarea class="ctl" placeholder="Select words on the page first, or type here">${esc(last)}</textarea><div class="row">${[['ChatGPT','https://chatgpt.com/?q='],['Claude','https://claude.ai/new?q='],['Perplexity','https://www.perplexity.ai/search?q='],['Gemini','https://gemini.google.com/app'],['Google','https://www.google.com/search?q=']].map(a=>`<button class="btn line" data-u="${a[1]}">${a[0]}</button>`).join('')}<button class="btn pri" data-share>Other apps</button></div><p class="count">Gemini: the text is copied, so paste it there.</p>`);
+ const s=sheet(`<b>Ask AI</b><textarea class="ctl" rows="9" placeholder="Select words on the page first, or type here">${esc(last)}</textarea><div class="row">${[['ChatGPT','https://chatgpt.com/?q='],['Claude','https://claude.ai/new?q='],['Perplexity','https://www.perplexity.ai/search?q='],['Gemini','https://gemini.google.com/app'],['Google','https://www.google.com/search?q=']].map(a=>`<button class="btn line" data-u="${a[1]}">${a[0]}</button>`).join('')}<button class="btn pri" data-share>Other apps</button></div><p class="count">Gemini: the text is copied, so paste it there.</p>`);
  const q=()=>'Explain for a medical student: '+s.querySelector('textarea').value.trim();
- s.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{const u=b.dataset.u,copy=!u.endsWith('=');if(copy&&navigator.clipboard)navigator.clipboard.writeText(q()).catch(()=>{});window.open(copy?u:u+encodeURIComponent(q().slice(0,1500)),'_blank','noopener')});
+ s.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{const u=b.dataset.u,copy=!u.endsWith('=');if(copy&&navigator.clipboard)navigator.clipboard.writeText(q()).catch(()=>{});let t=q();if(!copy&&encodeURIComponent(t).length>6000){if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});while(encodeURIComponent(t).length>6000)t=t.slice(0,-100);toast('Long text copied: paste it to send all');setTimeout(()=>toast(''),3000)}window.open(copy?u:u+encodeURIComponent(t),'_blank','noopener')});
  s.querySelector('[data-share]').onclick=()=>{if(navigator.share)navigator.share({text:q()}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(q())};
 }
 
@@ -1609,15 +1609,17 @@ function search(q){
   p.querySelector('input').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){e.target.blur();search(e.target.value.trim())}};
  }
  p.classList.remove('min');
- const u='https://www.google.com/search?q='+encodeURIComponent(q);
+ let sent=q;while(encodeURIComponent(sent).length>6000)sent=sent.slice(0,-100);
+ const long=q.split(/\s+/).length>32,u='https://www.google.com/search?q='+encodeURIComponent(sent)+(long?'&udm=50':'');
+ if(sent!==q&&navigator.clipboard)navigator.clipboard.writeText(q).catch(()=>{});
  p.querySelector('input').value=q;p.querySelector('a').href=u;p.querySelector('.gsp').textContent='🔍 '+q;
- p.querySelector('p').textContent=navigator.onLine?'Blank or blocked? Tap ↗':'You are offline. Connect to search.';
+ p.querySelector('p').textContent=navigator.onLine?(sent!==q?'Full text copied: paste it in the box below to send all of it.':'Blank or blocked? Tap ↗'):'You are offline. Connect to search.';
  p.querySelector('iframe').src=navigator.onLine?u+'&igu=1':'about:blank';
 }
 function selectSearch(d){
  let timer;
  d.addEventListener('selectionchange',()=>{clearTimeout(timer);timer=setTimeout(()=>{
-  const q=!isFull()||pen||picking?'':String(d.getSelection()).replace(/\s+/g,' ').trim().slice(0,200);
+  const q=!isFull()||pen||picking?'':String(d.getSelection()).replace(/\s+/g,' ').trim();
   let btn=$('#gsb');
   if(!btn){btn=document.createElement('button');btn.id='gsb';document.body.appendChild(btn);btn.onpointerdown=e=>e.preventDefault();btn.onclick=()=>{btn.hidden=true;search(btn.dataset.q)}}
   btn.hidden=!q;btn.dataset.q=q;btn.textContent='🔍 Search “'+(q.length>28?q.slice(0,28)+'…':q)+'”';
@@ -1721,8 +1723,74 @@ function pinchZoom(d){
   z=next;d.body.style.width=z>1?width+'px':'';d.body.style.zoom=z>1?z:'';sc.scrollLeft=left;sc.scrollTop=top},{passive:false});
  d.addEventListener('touchend',e=>{if(e.touches.length<2)start=0},{passive:true});
 }
+/* side scroller: appears while scrolling, drag it to move */
+let sbT,sbDrag=false;
+const sbar=document.createElement('div');sbar.id='sbar';sbar.innerHTML='<b></b><i></i>';document.body.appendChild(sbar);
+function sideBar(){
+ const m=scroller();if(!isFull()||!m)return sbar.classList.remove('on');
+ const max=m.scrollHeight-m.clientHeight;if(max<50)return;
+ const at=Math.max(0,Math.min(1,m.scrollTop/max)),pages=m.ownerDocument.querySelectorAll('.pg,.sl');
+ sbar.lastChild.style.top=at*(sbar.clientHeight-sbar.lastChild.offsetHeight)+'px';
+ let n=0;pages.forEach((p,i)=>{if(p.getBoundingClientRect().top<m.clientHeight/2)n=i});
+ sbar.firstChild.textContent=pages.length?(n+1)+' / '+pages.length:Math.round(at*100)+'%';
+ sbar.firstChild.style.top=sbar.lastChild.style.top;
+ sbar.classList.add('on');clearTimeout(sbT);sbT=setTimeout(()=>{if(!sbDrag)sbar.classList.remove('on')},1500);
+}
+const sbMove=e=>{const m=scroller();if(!m)return;const r=sbar.getBoundingClientRect();m.scrollTop=Math.max(0,Math.min(1,(e.clientY-r.top-24)/(r.height-48)))*(m.scrollHeight-m.clientHeight);sideBar()};
+sbar.lastChild.onpointerdown=e=>{e.preventDefault();sbDrag=true;sbar.lastChild.setPointerCapture(e.pointerId)};
+sbar.lastChild.onpointermove=e=>{if(sbDrag)sbMove(e)};
+sbar.lastChild.onpointerup=sbar.lastChild.onpointercancel=()=>{sbDrag=false;sideBar()};
+/* a tap outside a box closes or shrinks it */
+function outside(e){
+ const t=e.target.closest?e.target:e.target.parentElement;
+ if(t&&t.closest('#fab,#sheet,#gs,#penbar,#tm,#gsb,#sbar,#mf'))return;
+ closeSheet();
+ const g=$('#gs');if(g)g.classList.add('min');
+ const p=$('#penbar');if(p)p.classList.add('mini');
+}
+document.addEventListener('pointerdown',outside);
+document.addEventListener('click',e=>{if(e.target.id==='mf')e.target.remove()});
+/* Quiz me: a button at the end of every note */
+function lectureText(d){
+ const c=d.body.cloneNode(true);c.querySelectorAll('#quizme,style,script').forEach(e=>e.remove());
+ c.querySelectorAll('p,div,li,tr,h1,h2,h3,h4,section,br,td').forEach(e=>e.append(' \n'));
+ return c.textContent.replace(/[ \t]+/g,' ').replace(/\s*\n\s*/g,'\n').trim();
+}
+function quizSheet(d){
+ const text=lectureText(d),name=title();
+ if(text.length<100){toast('No readable text here (scanned pages cannot be quizzed)');setTimeout(()=>toast(''),3500);return}
+ const s=sheet(`<b>📝 Quiz me</b><p class="count">${text.split(/\s+/).length} words from this note</p>
+ <div class="row">Questions <input type="number" id="qn" min="5" max="100" value="30" style="width:80px"></div>
+ <div class="row"><button class="btn pri" data-q="go">Copy and open Google</button><button class="btn line" data-q="file">Send .txt file</button><button class="btn line" data-q="add">Paste the answer</button></div>
+ <p class="count" role="status">Google writes the exam. Copy its whole answer, then tap Paste the answer and Save as exam.</p>`);
+ s.classList.add('quiz');
+ const prompt=()=>{const n=Math.max(5,Math.min(100,+s.querySelector('#qn').value||30));
+  return `You are a strict, fair medical school examiner. Using ONLY the lecture text below, write ${n} exam questions that cover every main topic in proportion. Mix recall, understanding and clinical or public health application. About 60% single best answer with 4 plausible options, then true/false, multiple answer, short answer and one matching question. Avoid "all of the above", vary the position of the correct option, and give a one sentence explanation for each.
+Reply with ONE HTML code block and nothing else, in exactly this form: <script>addExam( JSON )<\/script>
+The JSON must be valid (double quotes, no comments, no trailing commas).
+`+PROMPTS.exam.slice(PROMPTS.exam.indexOf('in this shape'))+`
+Use the title ${JSON.stringify(name)}.
+
+LECTURE TEXT:
+${text}`};
+ const say=t=>s.querySelector('[role=status]').textContent=t;
+ s.querySelector('[data-q=go]').onclick=()=>{const p=prompt(),fits=encodeURIComponent(p).length<=6000;
+  if(navigator.clipboard)navigator.clipboard.writeText(p).then(()=>say(fits?'Copied. Copy Google\'s whole answer, then tap Paste the answer.':'Copied. In Google, long press the box, tap Paste, then send.'),()=>say('Copy failed. Use Send .txt file instead.'));
+  window.open('https://www.google.com/search?udm=50'+(fits?'&q='+encodeURIComponent(p):''),'_blank','noopener')};
+ s.querySelector('[data-q=file]').onclick=async()=>{const file=new File([prompt()],'quiz-me.txt',{type:'text/plain'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();say('quiz-me.txt saved. In Google, tap + and attach it.')};
+ s.querySelector('[data-q=add]').onclick=()=>{closeSheet();myFiles('Paste the answer below, then tap Save as exam.')};
+}
+function addQuiz(d){
+ if(!d||!d.body||d.getElementById('quizme'))return;
+ const b=d.createElement('button');b.id='quizme';b.type='button';b.textContent='📝 Quiz me on this note';
+ b.style.cssText='display:block;margin:28px auto 110px;padding:14px 26px;border:0;border-radius:999px;background:#1a73e8;color:#fff;font:700 17px system-ui,sans-serif;-webkit-user-select:none;user-select:none';
+ b.onclick=e=>{e.stopPropagation();quizSheet(d)};d.body.appendChild(b);
+}
+document.addEventListener('docready',()=>{const f=frame_();if(f)addQuiz(f.contentDocument)});
 function hook(d){
- if(hooked.has(d))return;hooked.add(d);if(d!==document){selectSearch(d);pinchZoom(d);setTimeout(applyView);
+ if(hooked.has(d))return;hooked.add(d);if(d!==document){setTimeout(()=>{if(d.body&&!d.body.dataset.doc)addQuiz(d)});selectSearch(d);d.addEventListener('pointerdown',outside,true);d.addEventListener('scroll',sideBar,{capture:true,passive:true});pinchZoom(d);setTimeout(applyView);
   d.addEventListener('click',e=>{if(!view.flip||!isFull()||pen||picking||e.target.closest('a')||String(d.getSelection()))return;const w=d.documentElement.clientWidth,h=d.documentElement.clientHeight,k=e.clientX<w*.2?-1:e.clientX>w*.8?1:0;if(k)d.scrollingElement.scrollBy({top:k*h*.9,behavior:'smooth'})})}
  if(d!==document)d.addEventListener('scroll',()=>{const y=d.scrollingElement.scrollTop;if(Math.abs(y-lastY)>6){bar(y<lastY);lastY=y}},{passive:true});
  d.addEventListener('click',tap,true);
@@ -1743,7 +1811,7 @@ function setFull(on){
  document.body.classList.toggle('nfull',on);
  const b=$('#nfull');if(b)b.textContent=on?'Exit full screen':'Open full screen';
  bar(true);if(!on){const sb=$('#gsb');if(sb)sb.remove();const g=$('#gs');if(g)g.remove();clearTimeout(barT);picking=false;toast('');closeSheet();setPen(false);fab.classList.remove('open')}
- applyView();show();
+ applyView();show();sbar.classList.remove('on');
  if(on){restoreButtons();const r=document.documentElement.requestFullscreen;if(r&&!document.fullscreenElement)r.call(document.documentElement).catch(()=>{})}
  else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
 }
@@ -1817,6 +1885,12 @@ body.nfull .layout>section.box .nbar.up{box-shadow:none;visibility:hidden;transi
 #fab .it[data-f=view]{left:8px;top:8px;width:42px;height:42px;font-size:18px}
 #tm{position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top,0px));z-index:67;touch-action:none;cursor:move;user-select:none;padding:6px 14px;border-radius:999px;background:#fffd;color:#000;box-shadow:0 2px 8px #0005;font:700 15px/1.4 system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
 #tm[hidden]{display:none}#tm.dk{background:#000c;color:#fff}#tm span{white-space:pre}#tm .chg{animation:chg .95s step-end}@keyframes chg{0%{color:#ff2d2d}}body.nfull:has(.nbar:not(.up)) #tm{top:calc(64px + env(safe-area-inset-top,0px))}
+#sbar{position:fixed;right:0;top:80px;bottom:110px;width:0;z-index:68;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+#sbar.on{opacity:1;visibility:visible}
+#sbar i{position:absolute;right:2px;width:26px;height:48px;border-radius:13px;background:#1a73e8cc;box-shadow:0 2px 8px #0006;touch-action:none;cursor:grab}
+#sbar i::after{content:'↕';position:absolute;inset:0;display:grid;place-items:center;color:#fff;font:700 18px system-ui}
+#sbar b{position:absolute;right:34px;margin-top:11px;padding:3px 10px;border-radius:999px;background:#000c;color:#fff;font:600 13px system-ui;white-space:nowrap}
+body:not(.nfull) #sheet.quiz{display:block!important}
 </style>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
 </body>
