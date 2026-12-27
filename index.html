@@ -215,7 +215,12 @@ footer button{background:none;border:0;padding:0;color:inherit;text-decoration:u
 #xbar .count{white-space:nowrap;overflow:hidden;font-size:.8rem}
 #tm{flex:none;min-width:0;font-size:1rem;background:#fff;color:#000;border-radius:999px;padding:3px 10px;box-shadow:0 2px 8px #0005}#tm.low{color:#e53935}#tm .chg{animation:chg .95s step-end}
 #xbar .back{margin-left:auto;color:var(--ink);text-decoration:none}
-.t6 .art{background-color:#5aa9e6}.mrow{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.mrow span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.t6 .art{background-color:#5aa9e6}
+.mine .open{flex:1;min-width:0}.mine .body{overflow-wrap:anywhere}.cards .mine .art{height:190px}.mine>.btn{margin:0 14px 14px}
+.mine .pv{position:absolute;left:14%;right:14%;top:16px;bottom:0;overflow:hidden;background:#fff;color:#111;border-radius:6px 6px 0 0;box-shadow:0 4px 16px #0006;text-align:left;pointer-events:none}
+.mine .pv iframe{width:200%;height:200%;border:0;transform:scale(.5);transform-origin:0 0;background:#fff}.mine .pv img{position:static;display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.mine .pv p{margin:6px 0 2px}.pvx{padding:8px 10px;font-size:9px;line-height:1.35}.pvx b{display:block;font-size:10px;color:#0f6cbf}.pvx span{display:block;padding-left:6px}
+.cards.list .mine .open{display:flex;min-width:0}.cards.list .mine .art{width:90px;height:auto;min-height:110px;flex:none}.cards.list .mine .pv{left:8px;right:8px;top:10px}.cards.list .mine>.btn{margin:0 14px 10px auto}
 .tl{list-style:none;padding:0;margin:0}.tl li{position:relative;padding:0 0 18px 44px}
 .tl li::before{content:"";position:absolute;left:4px;top:2px;width:14px;height:14px;border-radius:50%;border:5px solid var(--line)}
 .tl li::after{content:"";position:absolute;left:15px;top:30px;bottom:2px;width:3px;background:var(--line)}
@@ -888,7 +893,7 @@ async function fetchText(u){
  try{const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw new Error(r.status);const t=await r.text();cachePut(u,t);return t}
  catch(e){const c=await cacheGet(u);if(c!==null)return c;throw e}
 }
-const courseOf=f=>{let c=f.match(FILE_RE)[2].trim();if(!/\s/.test(c))c=c.replace(/_/g,' ');return c};
+const courseOf=f=>{let c=f.match(FILE_RE)[2].trim();if(!/\s/.test(c)||/\(mine\)$/.test(c))c=c.replace(/_/g,' ');return c};
 async function loadCatalog(){
  if(catalogBusy)return;catalogBusy=true;catalogErr='';
  try{
@@ -1125,16 +1130,52 @@ async function addMine(kind,name,blob){
  if(kind==='ex'){try{blob=examFile(await blob.text())}catch(e){throw new Error('The exam is not valid JSON. Use the exam prompt and copy the whole answer.')}}
  await idb('readwrite',x=>x.put(blob,kind+'_'+title+'.'+(kind==='ex'?'html':ext)));
 }
+/* My files: cards like My exams, each showing the first page of the file */
+const mine={q:'',kind:'all',layout:'card'},previews=new WeakMap();
+async function examOf(n){
+ try{const t=await LOCAL[n].blob.text();return JSON.parse(t.slice(t.indexOf('addExam(')+8,t.lastIndexOf(')</'+'script>')))}catch(e){return null}
+}
+const frameOf=html=>`<iframe sandbox tabindex="-1" aria-hidden="true" scrolling="no" srcdoc="${esc(html)}"></iframe>`;
+async function preview(n){
+ const blob=LOCAL[n].blob,ext=n.split('.').pop().toLowerCase();
+ if(n.startsWith('ex_')){const x=await examOf(n);if(!x)return'<p>Exam</p>';
+  return`<div class="pvx"><b>${esc(x.title||'')}</b>${x.questions.slice(0,2).map((q,i)=>`<p>${i+1}. ${esc(q.q)}</p>${(q.o||[]).slice(0,4).map((o,j)=>`<span>○ ${LETTER(j)}. ${esc(o)}</span>`).join('')}`).join('')}</div>`}
+ if(/^html?$/.test(ext))return frameOf(await blob.text());
+ if(ext==='pdf'){await loadPdf();const doc=await pdfjsLib.getDocument({data:await blob.arrayBuffer(),isEvalSupported:false}).promise,pg=await doc.getPage(1),vp=pg.getViewport({scale:420/pg.getViewport({scale:1}).width}),c=document.createElement('canvas');
+  c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;return`<img alt="" src="${c.toDataURL('image/jpeg',.8)}">`}
+ if(ext==='pptx'){if(!window.JSZip)await script(await libUrl(ZIPJS));const d=document.implementation.createHTMLDocument('');await drawPptx(d,await blob.arrayBuffer());
+  const css=(docShell(n).match(/<style>[\s\S]*<\/style>/)||[''])[0],one=d.querySelector('.sl');return one?frameOf(css+one.outerHTML):'<p>Slides</p>'}
+ return`<img alt="" src="${urlOf(n)}">`;
+}
 async function minePage(){
- const names=Object.keys(LOCAL).sort(),ids={};
- for(const n of names.filter(n=>n.startsWith('ex_'))){const m=(await LOCAL[n].blob.text()).match(/"id":"([^"]+)"/);if(m)ids[n]=m[1]}
+ const names=Object.keys(LOCAL).sort(),info={},kinds={ex:'Exam',nt:'Lecture notes',ak:'Anki visual'};
+ for(const n of names){
+  const i=info[n]={title:n.slice(3).replace(/\.[^.]+$/,'').replace(/_/g,' '),sub:kinds[n.slice(0,2)]};
+  if(n.startsWith('ex_')){const x=await examOf(n);if(x&&byId[x.id]){i.go='#/exam/'+encodeURIComponent(x.id);i.title=x.title||i.title;i.sub='Exam · '+x.questions.length+' questions'}}
+  if(n.startsWith('nt_')){const f=NOTES.find(x=>x.file===n);if(f)i.go='#/note/'+encodeURIComponent(f.id)}
+ }
  if(!location.hash.startsWith('#/mine'))return;
- const open=n=>n.startsWith('ex_')?(ids[n]&&byId[ids[n]]?`<a class="btn pri" href="#/exam/${encodeURIComponent(ids[n])}">Open</a>`:'<span class="count">Cannot be read</span>')
-  :n.startsWith('nt_')?NOTES.filter(x=>x.file===n).map(x=>`<a class="btn pri" href="#/note/${encodeURIComponent(x.id)}">Open</a>`).join(''):`<button class="btn pri" data-ak="${esc(n)}">Open</button>`;
- const group=(k,t)=>{const l=names.filter(n=>n.startsWith(k+'_'));return`<h3>${t} (${l.length})</h3>${l.map(n=>`<div class="mrow"><span>${esc(n.slice(3).replace(/\.[^.]+$/,''))}</span>${open(n)}<button class="btn line" data-rm="${esc(n)}">Delete</button></div>`).join('')||'<p class="count">Nothing added yet.</p>'}`};
- paint(head('My files',[['Home','#/'],['My files']])+`<section class="box"><button class="btn pri" data-mine>+ Add files</button><p class="count">Saved on this device only.</p>${group('ex','Exams')}${group('nt','Notes')}${group('ak','Anki')}</section>`);
- $$('[data-ak]').forEach(b=>b.onclick=()=>viewer([b.dataset.ak],0));
- $$('[data-rm]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this file from this device?'))return;await idb('readwrite',x=>x.delete(b.dataset.rm));await loadCatalog()});
+ paint(head('My files',[['Home','#/'],['My files']])+`<section class="box"><div class="tools">
+ <select class="ctl" id="mk" aria-label="Filter"><option value="all">All</option><option value="ex">Exams</option><option value="nt">Notes</option><option value="ak">Anki</option></select>
+ <input class="ctl" id="mq" type="search" placeholder="Search" aria-label="Search my files">
+ <select class="ctl" id="ml" aria-label="View"><option value="card">Card</option><option value="list">List</option></select>
+ <button class="btn pri" data-mine>+ Add files</button></div><div id="mcards"></div><p class="count">Saved on this device only.</p></section>`);
+ $('#mk').value=mine.kind;$('#mq').value=mine.q;$('#ml').value=mine.layout;
+ const draw=()=>{
+  const l=names.filter(n=>(mine.kind==='all'||n.startsWith(mine.kind+'_'))&&info[n].title.toLowerCase().includes(mine.q.toLowerCase()));
+  const box=$('#mcards');
+  box.innerHTML=l.length?`<div class="cards ${mine.layout==='list'?'list':''}">${l.map(n=>{const i=info[n],go=i.go?`role="link" tabindex="0" data-go="${i.go}"`:n.startsWith('ak_')?`role="button" tabindex="0" data-ak`:'';
+   return`<div class="course mine" data-n="${esc(n)}"><div class="open" ${go}><div class="art"><div class="pv"></div></div><div class="body"><span class="t">${esc(i.title)}</span><small>${esc(i.sub)}</small></div></div><button class="btn line" data-act="rm">Delete</button></div>`}).join('')}</div>`:`<p>${names.length?'No files match.':'Nothing added yet. Tap + Add files.'}</p>`;
+  box.querySelectorAll('.mine').forEach(card=>{
+   const n=card.dataset.n,blob=LOCAL[n].blob;
+   if(!previews.has(blob))previews.set(blob,preview(n).catch(()=>'<p>No preview</p>'));
+   previews.get(blob).then(h=>card.querySelector('.pv').innerHTML=h);
+   const ak=card.querySelector('[data-ak]');if(ak)ak.onclick=()=>viewer([n],0);
+   card.querySelector('[data-act=rm]').onclick=async()=>{if(!confirm('Delete this file from this device?'))return;await idb('readwrite',x=>x.delete(n));await loadCatalog()};
+  });
+ };
+ [['#mk','kind'],['#mq','q'],['#ml','layout']].forEach(([s,k])=>$(s).addEventListener('input',e=>{mine[k]=e.target.value;draw()}));
+ draw();
 }
 function myFiles(msg){
  let o=$('#mf');if(!o){o=document.createElement('div');o.id='mf';document.body.appendChild(o)}
@@ -1161,8 +1202,7 @@ function myFiles(msg){
 document.addEventListener('click',e=>{if(e.target.closest('[data-mine]')){e.preventDefault();myFiles()}});
 addEventListener('hashchange',()=>{const o=$('#mf');if(o)o.remove()});
 function side(active){
- const open=window.innerWidth>760;
- return`<aside class="side soft"><details ${open?'open':''}><summary>Navigation</summary><ul><li><a href="#/">Home</a></li><li><a href="#/exams" class="${active?'':'on'}">My exams</a></li>${me&&me.guest?'':`<li><a href="#/results" class="${active==='results'?'on':''}">Exam results</a></li>`}<li><a href="#/notes" class="${active==='notes'?'on':''}">Notes</a></li><li><b>My exams</b><ul>${LIST.map(e=>`<li><a href="#/exam/${encodeURIComponent(e.id)}" class="${active===e.id?'on':''}">${esc(e.title)}</a></li>`).join('')}<li><a href="#" data-mine>+ My files</a></li></ul></li></ul></details></aside>`;
+ return`<aside class="side soft"><details><summary>Navigation</summary><ul><li><a href="#/">Home</a></li><li><a href="#/exams" class="${active?'':'on'}">My exams</a></li>${me&&me.guest?'':`<li><a href="#/results" class="${active==='results'?'on':''}">Exam results</a></li>`}<li><a href="#/notes" class="${active==='notes'?'on':''}">Notes</a></li><li><details><summary><b>My exams</b></summary><ul>${LIST.map(e=>`<li><a href="#/exam/${encodeURIComponent(e.id)}" class="${active===e.id?'on':''}">${esc(e.title)}</a></li>`).join('')}<li><a href="#" data-mine>+ My files</a></li></ul></details></li></ul></details></aside>`;
 }
 const closed=new Set();
 const paint=h=>{$('#main').innerHTML=h;
