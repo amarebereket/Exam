@@ -218,9 +218,11 @@ footer button{background:none;border:0;padding:0;color:inherit;text-decoration:u
 .t6 .art{background-color:#5aa9e6}
 .mine .open{flex:1;min-width:0}.mine .body{overflow-wrap:anywhere}.cards .mine .art{height:190px}.mine>.btn{margin:0 14px 14px}
 .mine .pv{position:absolute;left:14%;right:14%;top:16px;bottom:0;overflow:hidden;background:#fff;color:#111;border-radius:6px 6px 0 0;box-shadow:0 4px 16px #0006;text-align:left;pointer-events:none}
-.mine .pv iframe{width:200%;height:200%;border:0;transform:scale(.5);transform-origin:0 0;background:#fff}.mine .pv img{position:static;display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.mine .pv iframe{width:400px;height:600px;border:0;transform-origin:0 0;background:#fff}.mine .pvx{width:220px;transform-origin:0 0}.mine .pv img{position:static;display:block;width:100%;height:100%;object-fit:cover;object-position:top}
 .mine .pv p{margin:6px 0 2px}.pvx{padding:8px 10px;font-size:9px;line-height:1.35}.pvx b{display:block;font-size:10px;color:#0f6cbf}.pvx span{display:block;padding-left:6px}
-.cards.list .mine .open{display:flex;min-width:0}.cards.list .mine .art{width:90px;height:auto;min-height:110px;flex:none}.cards.list .mine .pv{left:8px;right:8px;top:10px}.cards.list .mine>.btn{margin:0 14px 10px auto}
+.cards.list .course.mine{flex-direction:column;flex-wrap:nowrap}.cards.list .mine .open{display:flex;min-width:0}
+.cards.list .mine .art{width:96px;height:auto;min-height:112px;flex:none}.cards.list .mine .pv{left:10px;right:10px;top:10px}
+.cards.list .mine .body{flex:1;min-width:0}.cards.list .mine>.btn{align-self:flex-end;margin:8px 10px;padding:5px 14px;font-size:.9rem}
 .tl{list-style:none;padding:0;margin:0}.tl li{position:relative;padding:0 0 18px 44px}
 .tl li::before{content:"";position:absolute;left:4px;top:2px;width:14px;height:14px;border-radius:50%;border:5px solid var(--line)}
 .tl li::after{content:"";position:absolute;left:15px;top:30px;bottom:2px;width:3px;background:var(--line)}
@@ -1131,7 +1133,11 @@ async function addMine(kind,name,blob){
  await idb('readwrite',x=>x.put(blob,kind+'_'+title+'.'+(kind==='ex'?'html':ext)));
 }
 /* My files: cards like My exams, each showing the first page of the file */
-const mine={q:'',kind:'all',layout:'card'},previews=new WeakMap();
+const mine={q:'',layout:'card'},previews=new WeakMap();
+const SHELF={ex:['Exams','📝','t1','exams'],nt:['Lecture notes','📚','t2','notes'],ak:['Anki visuals','🧠','t5','anki']};
+/* previews are drawn at a fixed width, then shrunk to fit the card */
+function fitPreview(pv){const el=pv.querySelector('iframe,.pvx');if(el)el.style.transform=`scale(${pv.clientWidth/el.offsetWidth})`}
+addEventListener('resize',()=>$$('.mine .pv').forEach(fitPreview));
 async function examOf(n){
  try{const t=await LOCAL[n].blob.text();return JSON.parse(t.slice(t.indexOf('addExam(')+8,t.lastIndexOf(')</'+'script>')))}catch(e){return null}
 }
@@ -1147,34 +1153,39 @@ async function preview(n){
   const css=(docShell(n).match(/<style>[\s\S]*<\/style>/)||[''])[0],one=d.querySelector('.sl');return one?frameOf(css+one.outerHTML):'<p>Slides</p>'}
  return`<img alt="" src="${urlOf(n)}">`;
 }
-async function minePage(){
- const names=Object.keys(LOCAL).sort(),info={},kinds={ex:'Exam',nt:'Lecture notes',ak:'Anki visual'};
+function mineMenu(){
+ const count=k=>Object.keys(LOCAL).filter(n=>n.startsWith(k+'_')).length;
+ paint(head('My files',[['Home','#/'],['My files']])+`<div class="actions" style="margin-bottom:14px"><button class="btn pri" data-mine>+ Add files</button></div>
+ <div class="tiles">${Object.entries(SHELF).map(([k,[t,icon,cls,img]])=>`<a class="tile ${cls}" href="#/mine/${k}"><span class="art" aria-hidden="true">${icon}<img src="${img}.jpg" alt="" onerror="this.remove()"></span><span class="tb"><b>${t}</b><small>${count(k)} saved on this device</small></span></a>`).join('')}</div>`);
+}
+async function minePage(kind){
+ if(!SHELF[kind])return mineMenu();
+ const names=Object.keys(LOCAL).filter(n=>n.startsWith(kind+'_')).sort(),info={},kinds={ex:'Exam',nt:'Lecture notes',ak:'Anki visual'};
  for(const n of names){
-  const i=info[n]={title:n.slice(3).replace(/\.[^.]+$/,'').replace(/_/g,' '),sub:kinds[n.slice(0,2)]};
+  const i=info[n]={title:n.slice(3).replace(/\.[^.]+$/,'').replace(/_/g,' ').replace(/ \(mine\)$/,''),sub:kinds[n.slice(0,2)]};
   if(n.startsWith('ex_')){const x=await examOf(n);if(x&&byId[x.id]){i.go='#/exam/'+encodeURIComponent(x.id);i.title=x.title||i.title;i.sub='Exam · '+x.questions.length+' questions'}}
   if(n.startsWith('nt_')){const f=NOTES.find(x=>x.file===n);if(f)i.go='#/note/'+encodeURIComponent(f.id)}
  }
- if(!location.hash.startsWith('#/mine'))return;
- paint(head('My files',[['Home','#/'],['My files']])+`<section class="box"><div class="tools">
- <select class="ctl" id="mk" aria-label="Filter"><option value="all">All</option><option value="ex">Exams</option><option value="nt">Notes</option><option value="ak">Anki</option></select>
+ if(location.hash!=='#/mine/'+kind)return;
+ paint(head(SHELF[kind][0],[['Home','#/'],['My files','#/mine'],[SHELF[kind][0]]])+`<section class="box"><div class="tools">
  <input class="ctl" id="mq" type="search" placeholder="Search" aria-label="Search my files">
  <select class="ctl" id="ml" aria-label="View"><option value="card">Card</option><option value="list">List</option></select>
  <button class="btn pri" data-mine>+ Add files</button></div><div id="mcards"></div><p class="count">Saved on this device only.</p></section>`);
- $('#mk').value=mine.kind;$('#mq').value=mine.q;$('#ml').value=mine.layout;
+ $('#mq').value=mine.q;$('#ml').value=mine.layout;
  const draw=()=>{
-  const l=names.filter(n=>(mine.kind==='all'||n.startsWith(mine.kind+'_'))&&info[n].title.toLowerCase().includes(mine.q.toLowerCase()));
+  const l=names.filter(n=>info[n].title.toLowerCase().includes(mine.q.toLowerCase()));
   const box=$('#mcards');
   box.innerHTML=l.length?`<div class="cards ${mine.layout==='list'?'list':''}">${l.map(n=>{const i=info[n],go=i.go?`role="link" tabindex="0" data-go="${i.go}"`:n.startsWith('ak_')?`role="button" tabindex="0" data-ak`:'';
    return`<div class="course mine" data-n="${esc(n)}"><div class="open" ${go}><div class="art"><div class="pv"></div></div><div class="body"><span class="t">${esc(i.title)}</span><small>${esc(i.sub)}</small></div></div><button class="btn line" data-act="rm">Delete</button></div>`}).join('')}</div>`:`<p>${names.length?'No files match.':'Nothing added yet. Tap + Add files.'}</p>`;
   box.querySelectorAll('.mine').forEach(card=>{
    const n=card.dataset.n,blob=LOCAL[n].blob;
    if(!previews.has(blob))previews.set(blob,preview(n).catch(()=>'<p>No preview</p>'));
-   previews.get(blob).then(h=>card.querySelector('.pv').innerHTML=h);
+   previews.get(blob).then(h=>{const pv=card.querySelector('.pv');pv.innerHTML=h;fitPreview(pv)});
    const ak=card.querySelector('[data-ak]');if(ak)ak.onclick=()=>viewer([n],0);
    card.querySelector('[data-act=rm]').onclick=async()=>{if(!confirm('Delete this file from this device?'))return;await idb('readwrite',x=>x.delete(n));await loadCatalog()};
   });
  };
- [['#mk','kind'],['#mq','q'],['#ml','layout']].forEach(([s,k])=>$(s).addEventListener('input',e=>{mine[k]=e.target.value;draw()}));
+ [['#mq','q'],['#ml','layout']].forEach(([s,k])=>$(s).addEventListener('input',e=>{mine[k]=e.target.value;draw()}));
  draw();
 }
 function myFiles(msg){
@@ -1483,7 +1494,7 @@ function route(){
  const e=byId[p[1]];
  if(p[0]==='results'){if(me.guest){location.replace('#/');return}exam=null;resultsPage();window.scrollTo(0,0);return}
  if(p[0]==='coord'){if(!isCoord()){location.replace('#/');return}exam=null;coordPage();window.scrollTo(0,0);return}
- if(p[0]==='mine'){exam=null;minePage();window.scrollTo(0,0);return}
+ if(p[0]==='mine'){exam=null;minePage(p[1]);window.scrollTo(0,0);return}
  if(p[0]==='timetable'){exam=null;timetablePage();window.scrollTo(0,0);return}
  if(p[0]==='library'){exam=null;libraryPage();window.scrollTo(0,0);return}
  if(p[0]==='notes'){exam=null;notesPage();window.scrollTo(0,0);return}
