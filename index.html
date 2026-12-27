@@ -208,9 +208,10 @@ footer button{background:none;border:0;padding:0;color:inherit;text-decoration:u
 .course:nth-child(4n){--shape:conic-gradient(#fff3 25%,#0000 0 50%,#fff3 0 75%,#0000 0);--size:48px}
 .t4 .art{background-color:#8b7cf0}.today small{display:block;color:var(--mut)}
 .notice{position:relative;padding-right:46px}.nx{position:absolute;top:6px;right:6px;width:32px;height:32px;border:0;border-radius:50%;background:#8883;color:inherit}
-#xbar.float{position:fixed;left:max(10px,calc(50% - 546px));right:max(10px,calc(50% - 546px));margin:0;visibility:hidden;opacity:0;transform:translateY(-12px);transition:opacity .2s,transform .2s,visibility .2s}
-#xbar.float.on{visibility:visible;opacity:1;transform:none}
-#xbar.float{top:0;left:0;right:0;border-width:0 0 1px;border-radius:0;padding-top:calc(8px + env(safe-area-inset-top,0px))}
+.bar.stuck{border-radius:0;border-width:0 0 1px;box-shadow:0 0 0 100vmax var(--card);clip-path:inset(0 -100vmax -1px -100vmax);transition:transform .2s,visibility .2s}
+.bar.away{visibility:hidden;transform:translateY(-105%)}
+
+@media (orientation:landscape) and (max-height:520px){.bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:6px 10px}.bar .row{flex:1 1 auto}.bar .chips{margin:0}.bar .pal{flex-basis:100%;max-height:45vh}html{scroll-padding-top:100px}}
 #xbar .row{flex-wrap:nowrap;gap:6px}#xbar .actions{flex:none;flex-wrap:nowrap;margin-left:auto;gap:6px}#xbar .row .btn{padding:6px 9px}
 #xbar .count{white-space:nowrap;overflow:hidden;font-size:.8rem}
 #tm{flex:none;min-width:0;font-size:1rem;background:#fff;color:#000;border-radius:999px;padding:3px 10px;box-shadow:0 2px 8px #0005}#tm.low{color:#e53935}#tm .chg{animation:chg .95s step-end}
@@ -1360,10 +1361,11 @@ function card(q,i,a,review){
  let feed='';
  if(shown){
   const lead=c===null?'Not auto-graded. ':c?'Correct. ':(answered(q,v)?'':'Not answered. ')+'Answer: '+answerText(q)+'. ';
-  feed=`<div class="feed" role="status"><b>${esc(lead)}</b>${rich(q.e||'')}</div>`;
+  const own=c!==null&&/^\s*(correct\s+)?answer\s*:/i.test(q.e||'');
+  feed=`<div class="feed" role="status"><b>${esc(own?(c?'Correct. ':answered(q,v)?'':'Not answered. '):lead)}</b>${rich(q.e||'')}</div>`;
  }
  return`<article class="que ${flagged?'fl':''}" id="q${i}" data-s="${esc(q.s)}"><div class="info"><h3>Question <b>${i+1}</b></h3><div class="st">${esc(stateText(q,v,shown,c))}</div><div class="mk">${shown&&c!==null?'Mark '+(c?q.marks:0).toFixed(2)+' out of ':'Marked out of '}${q.marks.toFixed(2)}</div>${review?(flagged?`<div class="flag">${FLAG}<span>Flagged</span></div>`:''):`<button class="flag" data-act="flag" data-i="${i}" aria-pressed="${flagged}">${FLAG}<span>${flagged?'Remove flag':'Flag question'}</span></button>`}</div>
- <div class="form ${shown?'locked':''}">${q.img?`<img class="qimg" src="${esc(q.img)}" alt="Figure for question ${i+1}">`:''}<div class="qtext">${rich(q.q)}</div>${body}${needCheck?`<button class="btn check" data-act="check" data-i="${i}">Check</button>`:''}${feed}</div></article>`;
+ <div class="form ${shown?'locked':''}">${q.img?`<img class="qimg" src="${esc(q.img)}" alt="Figure for question ${i+1}">`:''}<div class="qtext">${rich(String(q.q).replace(/^\s*\d{1,3}[.)]\s+/,''))}</div>${body}${needCheck?`<button class="btn check" data-act="check" data-i="${i}">Check</button>`:''}${feed}</div></article>`;
 }
 function stateText(q,v,shown,c){return shown?(c===null?'Complete':c?'Correct':answered(q,v)?'Incorrect':'Not answered'):(answered(q,v)?'Answer saved':'Not yet answered')}
 
@@ -1398,15 +1400,15 @@ function attemptPage(){
  if(!paged)applyListView();
  progress();tick();showBar();
 }
-/* the exam bar stays out of sight at the top of the page; a page too short to scroll keeps it in place */
-let barOn=false,barY=0;
+/* the top card sits in its place on every question; once scrolled past, it returns on an upward scroll */
+let barY=0,barAway=false;
 function showBar(){
- const b=$('#xbar');if(!b)return;
- const d=document.documentElement,y=window.scrollY,room=d.scrollHeight-d.clientHeight+(b.classList.contains('float')?b.offsetHeight:0);
- if(y<=80)barOn=false;else if(y<barY-4)barOn=true;else if(y>barY+4)barOn=false;
- if(Math.abs(y-barY)>4||y<=80)barY=y;
- b.classList.toggle('float',room>b.offsetHeight+100);
- b.classList.toggle('on',barOn);
+ const b=$('#main .bar');if(!b)return;
+ const y=window.scrollY,stuck=y>0&&b.getBoundingClientRect().top<=.5;
+ if(!stuck)barAway=false;else if(y<barY-4)barAway=false;else if(y>barY+4)barAway=true;
+ if(Math.abs(y-barY)>4||!stuck)barY=y;
+ b.classList.toggle('stuck',stuck);
+ b.classList.toggle('away',stuck&&barAway);
  dispatchEvent(new Event('examtime'));
 }
 addEventListener('scroll',showBar,{passive:true});
@@ -1419,7 +1421,7 @@ function applyListView(){
 }
 function progress(){
  const a=qs.filter((q,i)=>answered(q,att.ans[i])).length;
- if($('#pg'))$('#pg').textContent=a+'/'+qs.length+' answered';
+ if($('#pg'))$('#pg').textContent=a+'/'+qs.length+' done';
  if($('#fc'))$('#fc').textContent=Object.keys(att.flags).length;
 }
 /* redraw one question without moving the page */
@@ -1430,7 +1432,7 @@ function refresh(i){
 function go(i){
  askSubmit=false;
  if(layout()==='page'){att.at=i;att.keep=!inView(i);palOpen=false;saveAttempt();attemptPage();window.scrollTo({top:0,behavior:'instant'})}
- else{view='all';att.at=i;palOpen=false;attemptPage();const e=$('#q'+i);if(e)e.scrollIntoView({block:'start'})}
+ else{view='all';att.at=i;palOpen=false;attemptPage();const e=$('#q'+i);if(e)e.scrollIntoView({block:'start',behavior:'instant'})}
 }
 function submitBox(){
  const un=qs.filter((q,i)=>!answered(q,att.ans[i])).length,fl=Object.keys(att.flags).length;
@@ -1486,7 +1488,7 @@ function reviewPage(e,a,f){
 
 /* ---------- router ---------- */
 function route(){
- clearInterval(timer);menuOpen=false;att=null;barOn=false;barY=0;
+ clearInterval(timer);menuOpen=false;att=null;barAway=false;barY=0;
  frame();
  if(!me){loginPage();return}
  if(!catalogReady){loadingPage();return}
@@ -1758,10 +1760,10 @@ function timeBox(){
 function drawTime(){
  const c=timeBox(),k=page(),bar=$('#xbar'),ex=!!bar,was=c.hidden;
  /* in an exam the small timer stands in for the bar while the bar is out of sight */
- c.hidden=ex?!(bar.classList.contains('float')&&!bar.classList.contains('on')&&examClosed!==k):!(isFull()&&view.timer);
+ c.hidden=ex?!(bar.classList.contains('away')&&examClosed!==k):!(isFull()&&view.timer);
  if(c.hidden)return;
  c.dataset.exam=ex?'1':'';
- if(was){const p=store.get('pcx:tmpos');if(p)placeTime(...p)}
+ const settle=()=>{const p=was&&store.get('pcx:tmpos');if(p)placeTime(...p)};
  if(!ex&&view.mins&&(!cd||cd.k!==k||cd.m!==view.mins))cd={k,m:view.mins,left:Math.round(view.mins*60)};
  const out=c.firstChild,old=out.dataset.t||'';
  const text=ex?($('#tm').getAttribute('aria-label')==='Time left'?'⏳ ':'⏱ ')+$('#tm').textContent:view.mins?(cd.left?'⏳ '+clock(cd.left):'⌛ Time is up'):'⏱ '+clock(spent[k]||0);
@@ -1769,13 +1771,15 @@ function drawTime(){
  const f=frame_(),d=f&&f.contentDocument,r=c.getBoundingClientRect(),fr=f&&f.getBoundingClientRect();let dark=false;
  for(let e=d&&d.elementFromPoint(r.left+r.width/2-fr.left,r.top+r.height/2-fr.top);e;e=e.parentElement){const v=(d.defaultView.getComputedStyle(e).backgroundColor.match(/[\d.]+/g)||[]).map(Number);if(v.length>2&&v[3]!==0){dark=v[0]*.3+v[1]*.6+v[2]*.1<128;break}}
  c.className=(isFull()&&dark!==!!(view.night||view.bg===5)?'dk':'')+(ex&&$('#tm').classList.contains('low')?' low':'');
- if(text===old)return;out.dataset.t=text;out.textContent='';
+ if(text===old){settle();return}out.dataset.t=text;out.textContent='';
  /* only the digits that just changed turn red */
  [...text].forEach((ch,i)=>{const b=document.createElement('span');b.textContent=ch;if(old.length&&/\d/.test(ch)&&old[old.length-text.length+i]!==ch)b.className='chg';out.appendChild(b)});
+ settle();
 }
 setInterval(()=>{if(!isFull()||document.hidden)return;const k=page();spent[k]=(spent[k]||0)+1;store.set('pcx:spent',spent);
  if(view.timer&&view.mins&&cd&&cd.k===k&&cd.left){if(!--cd.left&&navigator.vibrate)navigator.vibrate([300,100,300])}drawTime()},1000);
 addEventListener('examtime',drawTime);
+addEventListener('resize',()=>{const c=$('#rtm'),p=store.get('pcx:tmpos');if(c&&!c.hidden&&p)placeTime(...p)});
 function viewSheet(){
  const sc=scroller(),d=frame_()&&frame_().contentDocument,pages=d?d.querySelectorAll('.pg,.sl'):[];
  const at=sc?Math.round(sc.scrollTop/Math.max(1,sc.scrollHeight-sc.clientHeight)*100):0;
@@ -1811,7 +1815,7 @@ function placeFab(x,y){
  fab.querySelectorAll('.it').forEach((b,i)=>{const a=(i<4?i*30:45)*Math.PI/180,R=i<4?108:62;b.style.setProperty('--x',Math.round(dx*R*Math.cos(a))+'px');b.style.setProperty('--y',Math.round(dy*R*Math.sin(a))+'px')});
 }
 function placeDot(x,y){const p=$('#penbar');if(!p)return;p.style.setProperty('--px',clamp(x,innerWidth-52)+'px');p.style.setProperty('--py',clamp(y,innerHeight-52)+'px');p.style.setProperty('--pb','auto')}
-function placeTime(x,y){const c=$('#rtm');if(!c)return;c.style.left=clamp(x,innerWidth-(c.offsetWidth||90))+'px';c.style.top=clamp(y,innerHeight-(c.offsetHeight||30))+'px';c.style.transform='none'}
+function placeTime(x,y){const c=$('#rtm');if(!c)return;c.style.right='auto';c.style.left=clamp(x,innerWidth-(c.offsetWidth||90))+'px';c.style.top=clamp(y,innerHeight-(c.offsetHeight||30))+'px';c.style.transform='none'}
 function drag(start){
  if(start.target.closest('[data-r]'))return;
  const el=start.target.closest('#fab .main,#penbar.mini,#rtm');if(!el)return;
@@ -1999,13 +2003,21 @@ body.nfull .layout>section.box .nbar.up{box-shadow:none;visibility:hidden;transi
 #rtm[data-exam="1"]{left:auto;right:14px;top:70px;transform:none}
 #rtm b{font:inherit}#rtm button,#rtm i{width:1.7em;height:1.7em;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:#8884;color:inherit;font:inherit;font-style:normal;padding:0;touch-action:none}
 #rtm i{cursor:nwse-resize}#rtm.low b{color:#e53935}
-#rtm[hidden]{display:none}#rtm.dk{background:#000c;color:#fff}#rtm span{white-space:pre}#rtm .chg{animation:chg .95s step-end}@keyframes chg{0%{color:#ff2d2d}}body.nfull:has(.nbar:not(.up)) #rtm{top:calc(64px + env(safe-area-inset-top,0px))}
+#rtm[hidden]{display:none}#rtm{width:max-content}#rtm.dk{background:#000c;color:#fff}#rtm span{white-space:pre}#rtm .chg{animation:chg .95s step-end}@keyframes chg{0%{color:#ff2d2d}}body.nfull:has(.nbar:not(.up)) #rtm{top:calc(64px + env(safe-area-inset-top,0px))}
 #sbar{position:fixed;right:0;top:80px;bottom:110px;width:0;z-index:68;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
 #sbar.on{opacity:1;visibility:visible}
 #sbar i{position:absolute;right:2px;width:26px;height:48px;border-radius:13px;background:#1a73e8cc;box-shadow:0 2px 8px #0006;touch-action:none;cursor:grab}
 #sbar i::after{content:'↕';position:absolute;inset:0;display:grid;place-items:center;color:#fff;font:700 18px system-ui}
 #sbar b{position:absolute;right:34px;margin-top:11px;padding:3px 10px;border-radius:999px;background:#000c;color:#fff;font:600 13px system-ui;white-space:nowrap}
 body:not(.nfull) #sheet.quiz{display:block!important}
+/* floating controls stay see-through while reading; solid only while you are using them */
+#fab,#rtm,#sbar i,#sbar b,#gs.min .gsp,#penbar.mini{transition:opacity .25s,transform .3s}
+body.nfull #fab:not(.open){opacity:.3}
+body.nfull #fab:not(.open) .main{box-shadow:none;transform:scale(.85)}
+#rtm{opacity:.45;box-shadow:none}#rtm.low{opacity:.8}
+#sbar i{opacity:.35;box-shadow:none}#sbar b{opacity:.45}
+#gs.min .gsp{opacity:.4}
+body.nfull #fab:not(.open):has(:active),#rtm:active,#sbar i:active,#sbar:has(i:active) b,#gs.min .gsp:active{opacity:1}
 </style>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
 </body>
