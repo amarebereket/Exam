@@ -2013,13 +2013,12 @@ body.nfull .layout>section.box .nbar.up{box-shadow:none;visibility:hidden;transi
 #sbar b{position:absolute;right:34px;margin-top:11px;padding:3px 10px;border-radius:999px;background:#000c;color:#fff;font:600 13px system-ui;white-space:nowrap}
 body:not(.nfull) #sheet.quiz{display:block!important}
 /* floating controls stay see-through while reading; solid only while you are using them */
-#fab,#rtm,#sbar i,#sbar b,#gs.min .gsp,#penbar.mini{transition:opacity .25s,transform .3s}
+#fab,#sbar i,#sbar b,#gs.min .gsp,#penbar.mini{transition:opacity .25s,transform .3s}
 body.nfull #fab:not(.open){opacity:.3}
 body.nfull #fab:not(.open) .main{box-shadow:none;transform:scale(.85)}
-#rtm{opacity:.45;box-shadow:none}#rtm.low{opacity:.8}
 #sbar i{opacity:.35;box-shadow:none}#sbar b{opacity:.45}
 #gs.min .gsp{opacity:.4}
-body.nfull #fab:not(.open):has(:active),#rtm:active,#sbar i:active,#sbar:has(i:active) b,#gs.min .gsp:active{opacity:1}
+body.nfull #fab:not(.open):has(:active),#sbar i:active,#sbar:has(i:active) b,#gs.min .gsp:active{opacity:1}
 </style>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
 </body>
