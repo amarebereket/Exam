@@ -210,6 +210,12 @@ footer button{background:none;border:0;padding:0;color:inherit;text-decoration:u
 .notice{position:relative;padding-right:46px}.nx{position:absolute;top:6px;right:6px;width:32px;height:32px;border:0;border-radius:50%;background:#8883;color:inherit}
 #xbar.float{position:fixed;left:max(10px,calc(50% - 546px));right:max(10px,calc(50% - 546px));margin:0;visibility:hidden;opacity:0;transform:translateY(-12px);transition:opacity .2s,transform .2s,visibility .2s}
 #xbar.float.on{visibility:visible;opacity:1;transform:none}
+#xbar.float{top:0;left:0;right:0;border-width:0 0 1px;border-radius:0;padding-top:calc(8px + env(safe-area-inset-top,0px))}
+#xbar .row{flex-wrap:nowrap;gap:6px}#xbar .actions{flex:none;flex-wrap:nowrap;margin-left:auto;gap:6px}#xbar .row .btn{padding:6px 9px}
+#xbar .count{white-space:nowrap;overflow:hidden;font-size:.8rem}
+#tm{flex:none;min-width:0;font-size:1rem;background:#fff;color:#000;border-radius:999px;padding:3px 10px;box-shadow:0 2px 8px #0005}#tm.low{color:#e53935}#tm .chg{animation:chg .95s step-end}
+#xbar .back{margin-left:auto;color:var(--ink);text-decoration:none}
+.t6 .art{background-color:#5aa9e6}.mrow{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.mrow span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
 .tl{list-style:none;padding:0;margin:0}.tl li{position:relative;padding:0 0 18px 44px}
 .tl li::before{content:"";position:absolute;left:4px;top:2px;width:14px;height:14px;border-radius:50%;border:5px solid var(--line)}
 .tl li::after{content:"";position:absolute;left:15px;top:30px;bottom:2px;width:3px;background:var(--line)}
@@ -672,7 +678,7 @@ function frame(){
  document.body.classList.toggle('onlogin',!me);
  $('#top').innerHTML=`<a class="brand" href="#/"><span class="mark">${esc(SITE.mark)}<img src="logo.jpg" alt="" onerror="this.remove()"></span>${esc(SITE.name)}</a>`+(me?
  `<button class="user" data-act="menu" aria-haspopup="true" aria-expanded="${menuOpen}"><span class="nm">${esc(me.name)}</span><span class="ava">${esc(initials(me.name))}</span><span aria-hidden="true">▾</span></button>
- <div class="menu" ${menuOpen?'':'hidden'}><div class="who">${esc(me.name)}<br>${me.guest?'Guest mode · no results access':esc(me.id)+(me.section?' · Section '+esc(me.section):'')}</div><a href="#/">Home</a><a href="#/exams">My exams</a>${me.guest?'':'<a href="#/results">Exam results</a>'}<a href="#/notes">Notes</a><a href="#/timetable">Timetable</a><a href="#/library">Anki visuals</a><button data-act="theme">Theme: ${themeName()}</button><button data-act="logout">${me.guest?'Log in as a student':'Log out'}</button></div>`
+ <div class="menu" ${menuOpen?'':'hidden'}><div class="who">${esc(me.name)}<br>${me.guest?'Guest mode · no results access':esc(me.id)+(me.section?' · Section '+esc(me.section):'')}</div><a href="#/">Home</a><a href="#/exams">My exams</a>${me.guest?'':'<a href="#/results">Exam results</a>'}<a href="#/notes">Notes</a><a href="#/timetable">Timetable</a><a href="#/library">Anki visuals</a><a href="#/mine">My files</a><button data-act="theme">Theme: ${themeName()}</button><button data-act="logout">${me.guest?'Log in as a student':'Log out'}</button></div>`
  :`<button class="btn line" data-act="theme">Theme: ${themeName()}</button>`);
  $('#foot').innerHTML=(me?`${me.guest?'You are browsing as <b>Guest</b> (<button data-act="logout">Log in as a student</button>)':`You are logged in as <b>${esc(me.name)}</b> (<button data-act="logout">Log out</button>)`}<br>`:'')+esc(SITE.footer);
 }
@@ -1119,6 +1125,17 @@ async function addMine(kind,name,blob){
  if(kind==='ex'){try{blob=examFile(await blob.text())}catch(e){throw new Error('The exam is not valid JSON. Use the exam prompt and copy the whole answer.')}}
  await idb('readwrite',x=>x.put(blob,kind+'_'+title+'.'+(kind==='ex'?'html':ext)));
 }
+async function minePage(){
+ const names=Object.keys(LOCAL).sort(),ids={};
+ for(const n of names.filter(n=>n.startsWith('ex_'))){const m=(await LOCAL[n].blob.text()).match(/"id":"([^"]+)"/);if(m)ids[n]=m[1]}
+ if(!location.hash.startsWith('#/mine'))return;
+ const open=n=>n.startsWith('ex_')?(ids[n]&&byId[ids[n]]?`<a class="btn pri" href="#/exam/${encodeURIComponent(ids[n])}">Open</a>`:'<span class="count">Cannot be read</span>')
+  :n.startsWith('nt_')?NOTES.filter(x=>x.file===n).map(x=>`<a class="btn pri" href="#/note/${encodeURIComponent(x.id)}">Open</a>`).join(''):`<button class="btn pri" data-ak="${esc(n)}">Open</button>`;
+ const group=(k,t)=>{const l=names.filter(n=>n.startsWith(k+'_'));return`<h3>${t} (${l.length})</h3>${l.map(n=>`<div class="mrow"><span>${esc(n.slice(3).replace(/\.[^.]+$/,''))}</span>${open(n)}<button class="btn line" data-rm="${esc(n)}">Delete</button></div>`).join('')||'<p class="count">Nothing added yet.</p>'}`};
+ paint(head('My files',[['Home','#/'],['My files']])+`<section class="box"><button class="btn pri" data-mine>+ Add files</button><p class="count">Saved on this device only.</p>${group('ex','Exams')}${group('nt','Notes')}${group('ak','Anki')}</section>`);
+ $$('[data-ak]').forEach(b=>b.onclick=()=>viewer([b.dataset.ak],0));
+ $$('[data-rm]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this file from this device?'))return;await idb('readwrite',x=>x.delete(b.dataset.rm));await loadCatalog()});
+}
 function myFiles(msg){
  let o=$('#mf');if(!o){o=document.createElement('div');o.id='mf';document.body.appendChild(o)}
  const pick=(k,t,a)=>`<label class="btn line">${t}<input type="file" hidden multiple data-k="${k}" accept="${a}"></label>`;
@@ -1183,13 +1200,13 @@ function status(e){
 }
 function homePage(){
  const all=LIST.map(e=>({e,s:status(e)})),done=all.filter(x=>x.s.k==='done').length,going=all.filter(x=>x.s.k==='progress'),notes=Object.keys(noteById).length;
- const tile=(href,icon,cls,title,text)=>`<a class="tile ${cls}" href="${href}"><span class="art" aria-hidden="true">${icon}<img src="${cls==='t1'?'exams':cls==='t2'?'notes':cls==='t4'?'timetable':cls==='t5'?'anki':'results'}.jpg" alt="" onerror="this.remove()"></span><span class="tb"><b>${title}</b><small>${text}</small></span></a>`;
+ const tile=(href,icon,cls,title,text)=>`<a class="tile ${cls}" href="${href}"><span class="art" aria-hidden="true">${icon}<img src="${cls==='t6'?'files':cls==='t1'?'exams':cls==='t2'?'notes':cls==='t4'?'timetable':cls==='t5'?'anki':'results'}.jpg" alt="" onerror="this.remove()"></span><span class="tb"><b>${title}</b><small>${text}</small></span></a>`;
  paint(`<div class="home">${problems.map(p=>`<div class="notice">${esc(p)}</div>`).join('')}${me.guest?'<div class="notice">You are using guest mode. Exam results are not available, and your progress is saved on this device only.</div>':''}
  <section class="hero"><h1>Welcome, ${esc(me.name.split(' ')[0])} 👋</h1><p>${esc(SITE.subtitle)}</p>
  <div class="stats"><a href="#/exams" data-filter="all"><b>${all.length}</b>Exams ›</a><a href="#/exams" data-filter="done"><b>${done}</b>Finished ›</a><a href="#/notes"><b>${notes}</b>Notes ›</a></div></section>
  ${going.length?`<a class="resume" href="#/exam/${encodeURIComponent(going[0].e.id)}"><span>⏳ Continue: <b>${esc(going[0].e.title)}</b></span><span aria-hidden="true">→</span></a>`:''}
  ${todayCard()}
- <div class="tiles">${tile('#/exams','📝','t1','My exams','Take and review your exams')}${tile('#/notes','📚','t2','Lecture notes','Read your course notes')}${tile('#/timetable','🗓️','t4','Timetable','Weekly classes and course outline')}${tile('#/library','🧠','t5','Anki visuals','Study images and PDFs')}${me.guest?'':tile('#/results','🏆','t3','Exam results','See your marks')}</div></div>`);
+ <div class="tiles">${tile('#/exams','📝','t1','My exams','Take and review your exams')}${tile('#/notes','📚','t2','Lecture notes','Read your course notes')}${tile('#/timetable','🗓️','t4','Timetable','Weekly classes and course outline')}${tile('#/library','🧠','t5','Anki visuals','Study images and PDFs')}${me.guest?'':tile('#/results','🏆','t3','Exam results','See your marks')}${tile('#/mine','📁','t6','My files','Your own exams, notes and Anki')}</div></div>`);
 }
 function dashboard(){
  paint(head('My exams',[['Home','#/'],['My exams']])+problems.map(p=>`<div class="notice">${esc(p)}</div>`).join('')+(me.guest?'<div class="notice">You are using guest mode. You can take exams and read notes, but exam results are not available, and your progress is saved on this device only.</div>':'')+
@@ -1323,20 +1340,22 @@ function attemptPage(){
   let last=null;
   body=qs.map((q,i)=>{let h='';if(q.s!==last){h=`<h2 class="sec" data-sec>${esc(exam.sections[q.s])}</h2>`;last=q.s}return h+card(q,i,att)}).join('')+'<div class="box" id="empty" hidden>Nothing in this list.</div><div class="pager"><span></span><button class="btn pri" data-act="submit">Submit exam</button></div>';
  }
- paint(`<div class="actions" style="margin-bottom:10px"><a class="btn" href="#/exam/${encodeURIComponent(exam.id)}">Back</a></div>
- <div class="bar" id="xbar"><div class="row"><span class="timer" id="tm" aria-label="${att.end?'Time left':'Time used'}"></span><span class="count" id="pg"></span><span class="actions"><button class="btn" data-act="map" aria-expanded="${palOpen}">▦ Map</button><button class="btn pri" data-act="submit">Submit</button></span></div>
- <div class="chips">${[['all','All'],['flag','Flagged'],['un','Unanswered']].map(c=>`<button class="chip ${view===c[0]?'on':''}" data-act="view" data-v="${c[0]}">${c[1]}${c[0]==='flag'?' <span id="fc"></span>':''}</button>`).join('')}<button class="chip" data-act="layout">${paged?'Show all questions':'One per page'}</button></div>
+ paint(`<div class="bar" id="xbar"><div class="row"><span class="timer" id="tm" aria-label="${att.end?'Time left':'Time used'}"></span><span class="count" id="pg"></span><span class="actions"><button class="btn" data-act="map" aria-expanded="${palOpen}">▦ Map</button><button class="btn pri" data-act="submit">Submit</button></span></div>
+ <div class="chips">${[['all','All'],['flag','Flagged'],['un','Unanswered']].map(c=>`<button class="chip ${view===c[0]?'on':''}" data-act="view" data-v="${c[0]}">${c[1]}${c[0]==='flag'?' <span id="fc"></span>':''}</button>`).join('')}<button class="chip" data-act="layout">${paged?'Show all questions':'One per page'}</button><a class="chip back" href="#/exam/${encodeURIComponent(exam.id)}">‹ Back</a></div>
  <div class="pal" id="pal" ${palOpen?'':'hidden'}>${qs.map((q,i)=>`<button class="${palClass(i)}" data-act="go" data-i="${i}" id="pb${i}" aria-label="Question ${i+1}${att.flags[i]?', flagged':''}">${i+1}</button>`).join('')}</div></div>
  <div id="msg">${askSubmit?submitBox():''}</div>${body}`);
  if(!paged)applyListView();
  progress();tick();showBar();
 }
 /* the exam bar stays out of sight at the top of the page; a page too short to scroll keeps it in place */
+let barOn=false,barY=0;
 function showBar(){
  const b=$('#xbar');if(!b)return;
- const d=document.documentElement,room=d.scrollHeight-d.clientHeight+(b.classList.contains('float')?b.offsetHeight:0);
+ const d=document.documentElement,y=window.scrollY,room=d.scrollHeight-d.clientHeight+(b.classList.contains('float')?b.offsetHeight:0);
+ if(y<=80)barOn=false;else if(y<barY-4)barOn=true;else if(y>barY+4)barOn=false;
+ if(Math.abs(y-barY)>4||y<=80)barY=y;
  b.classList.toggle('float',room>b.offsetHeight+100);
- b.classList.toggle('on',window.scrollY>80);
+ b.classList.toggle('on',barOn);
  dispatchEvent(new Event('examtime'));
 }
 addEventListener('scroll',showBar,{passive:true});
@@ -1376,7 +1395,8 @@ function submit(force){
 function tick(){
  if(!att||att.done)return;const now=Date.now(),e=$('#tm');
  if(att.end&&now>=att.end){submit(true);return}
- if(e){e.textContent=att.end?fmt(att.end-now+999):fmt(now-att.start);e.classList.toggle('low',!!att.end&&att.end-now<=300000);dispatchEvent(new Event('examtime'))}
+ if(e){const text=att.end?fmt(att.end-now+999):fmt(now-att.start),old=e.textContent;
+  if(text!==old){e.textContent='';[...text].forEach((ch,i)=>{const b=document.createElement('span');b.textContent=ch;if(old&&old[i]!==ch)b.className='chg';e.appendChild(b)})}e.classList.toggle('low',!!att.end&&att.end-now<=300000);dispatchEvent(new Event('examtime'))}
 }
 function setAnswer(el){
  const i=+el.dataset.i,q=qs[i];if(!att||(att.practice&&att.checked[i]))return;
@@ -1415,7 +1435,7 @@ function reviewPage(e,a,f){
 
 /* ---------- router ---------- */
 function route(){
- clearInterval(timer);menuOpen=false;att=null;
+ clearInterval(timer);menuOpen=false;att=null;barOn=false;barY=0;
  frame();
  if(!me){loginPage();return}
  if(!catalogReady){loadingPage();return}
@@ -1423,6 +1443,7 @@ function route(){
  const e=byId[p[1]];
  if(p[0]==='results'){if(me.guest){location.replace('#/');return}exam=null;resultsPage();window.scrollTo(0,0);return}
  if(p[0]==='coord'){if(!isCoord()){location.replace('#/');return}exam=null;coordPage();window.scrollTo(0,0);return}
+ if(p[0]==='mine'){exam=null;minePage();window.scrollTo(0,0);return}
  if(p[0]==='timetable'){exam=null;timetablePage();window.scrollTo(0,0);return}
  if(p[0]==='library'){exam=null;libraryPage();window.scrollTo(0,0);return}
  if(p[0]==='notes'){exam=null;notesPage();window.scrollTo(0,0);return}
