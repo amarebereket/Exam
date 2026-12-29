@@ -1993,6 +1993,134 @@ addEventListener('hashchange',()=>{last='';setFull(false)});
 show();
 })();
 
+
+(()=>{
+/* OWNER: upload the audio next to index.html and add its file name to files.json */
+const $=i=>document.getElementById(i);
+const page=own=>{
+ paint((own?head('My audio',[['Home','#/'],['My files','#/mine'],['My audio']]):head('Lecture records',[['Home','#/'],['Lecture records']]))+
+ `<section class="box" id="lecture">${own?'<div id="mine"></div><p><button type="button" id="addf">+ Add audio from phone</button><input type="file" id="pick" accept="audio/*,.aac" multiple hidden></p><p>Tap the button and choose audio from your phone. It stays on this device only and works offline.</p>':'<div id="shared"></div><details><summary>How to add a lecture (site owner)</summary><ol><li>Upload the .aac file to the same folder as index.html.</li><li>Open files.json and add the file name in quotes, with a comma between names, for example "Anatomy_1.aac".</li><li>Upload files.json, then reopen this page while online.</li></ol></details><p><a href="#/mine/audio">Add my own audio ›</a></p>'}<p id="lmsg" aria-live="polite"></p></section>`);
+ if(own){$('addf').onclick=()=>$('pick').click();$('pick').onchange=add}
+ list().catch(()=>say('This browser cannot store files, so lectures cannot be saved.'))};
+const wrap=document.createElement('div');wrap.id='lecwrap';
+wrap.innerHTML=`<div id="lp" hidden><div>
+<div class="lr"><button id="lmin">⌄ Minimize</button><b id="lname" style="flex:1"></b></div>
+<div id="lt">00:00:00</div><div id="ld"></div>
+<canvas id="wave" aria-label="Drag for fine adjustment"></canvas><small id="wmsg">Drag the wave for fine adjustment</small>
+<div class="lr"><input id="gross" type="range" min="0" max="1000" value="0" aria-label="Whole lecture position"></div>
+<div class="lr"><button data-j="-30">−30s</button><button data-j="-5">−5s</button><button data-j="-1">−1s</button><button data-j="1">+1s</button><button data-j="5">+5s</button><button data-j="30">+30s</button></div>
+<div class="lr"><button id="flag">⚑ Flag</button><button id="pp" style="background:#f04e45;min-width:90px">▶</button><button id="share">Share</button></div>
+<div class="lr" id="flags"></div>
+<div class="lr">Speed <select id="spd">${[.5,.75,1,1.25,1.5,1.75,2,2.5,3].map(v=>`<option value="${v}">${v}×</option>`).join('')}</select>
+<label><input type="checkbox" id="kp" checked> Keep voice pitch</label>
+Sleep <select id="slp"><option value="0">Off</option><option value="10">10 min</option><option value="30">30 min</option><option value="60">60 min</option></select></div>
+<div class="lr">Equalizer <select id="pre"><option value="off">Flat</option><option value="voice">Clear speech</option><option value="fan">Reduce fan / traffic</option><option value="hiss">Reduce hiss</option></select></div>
+<div id="eq"></div></div></div>
+<div id="pill" hidden><button id="disc" aria-label="Open player"></button><button id="pp2" aria-label="Play or pause">▶</button><button id="px" aria-label="Stop and close">×</button></div>`;
+document.body.appendChild(wrap);
+
+const a=new Audio();let cur=null,peaks=[],job=0,url='';
+const db=new Promise((ok,no)=>{const q=indexedDB.open('pcx-lectures',1);q.onupgradeneeded=()=>q.result.createObjectStore('f',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+const st=async(mode,fn)=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction('f',mode),r=fn(t.objectStore('f'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})};
+const say=t=>{if($('lmsg'))$('lmsg').textContent=t};
+const hms=s=>new Date(Math.max(0,s||0)*1000).toISOString().slice(11,19);
+const dur=()=>isFinite(a.duration)?a.duration:peaks.length/10;
+const mk=(box,label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;box.appendChild(b);return b};
+
+async function list(){
+ const all=await st('readonly',s=>s.getAll());
+ let names=[];try{names=[...(await fetchText('files.json')).matchAll(/["']([^"'\n]+?\.(?:aac|m4a|mp3))["']/gi)].map(m=>m[1])}catch(e){}
+ all.filter(x=>x.shared).forEach(x=>{if(!names.includes(x.id))names.push(x.id)});
+ const LECTURES=names.map(f=>({file:f,title:f.split('/').pop().replace(/\.\w+$/,'').replace(/_/g,' ')}));const sh=$('shared'),mine=$('mine');if(sh)sh.textContent='';if(mine)mine.textContent='';
+ if(sh)LECTURES.forEach(l=>{const row=document.createElement('div');row.className='lr';const saved=all.find(x=>x.id===l.file);
+  mk(row,l.title+(saved?' · saved offline':''),async()=>{try{let f=saved;
+    if(!f){say('Downloading…');const res=await fetch(l.file);if(!res.ok)throw 0;f={id:l.file,name:l.title,blob:await res.blob(),shared:true};await st('readwrite',s=>s.put(f));say('');list()}
+    open(f)}catch(e){say('Could not get this lecture. Connect to the internet once and try again.')}});sh.appendChild(row)});
+ if(sh&&!LECTURES.length)sh.textContent='No lectures uploaded yet.';
+ if(mine)all.filter(x=>!x.shared).forEach(f=>{const row=document.createElement('div');row.className='lr';
+  mk(row,f.name+' · '+(f.blob.size/1048576).toFixed(1)+' MB',()=>open(f));
+  mk(row,'✎',async()=>{const n=prompt('New name',f.name);if(n){f.name=n;await st('readwrite',s=>s.put(f));list()}});
+  mk(row,'✕',async()=>{if(confirm('Delete '+f.name+' from this device?')){await st('readwrite',s=>s.delete(f.id));if(cur&&cur.id===f.id)shut();list()}});
+  mine.appendChild(row)});
+}
+const add=async e=>{try{for(const f of e.target.files)await st('readwrite',s=>s.put({id:'u'+Date.now()+f.name,name:f.name,blob:f}));say('Saved on this device.')}catch(x){say('Not saved. The phone may be out of storage.')}e.target.value='';list()};
+
+/* waveform: AAC is decoded in 1 MB pieces so long lectures fit in memory */
+async function wave(blob){const id=++job;peaks=[];$('wmsg').textContent='Drawing waveform…';
+ try{const b=new Uint8Array(await blob.arrayBuffer()),ctx=new OfflineAudioContext(1,1,8000),cuts=[];
+  let i=0,start=-1;while(i+7<b.length){if(b[i]===255&&(b[i+1]&246)===240){const n=((b[i+3]&3)<<11)|(b[i+4]<<3)|(b[i+5]>>5);if(n>6){if(start<0)start=i;i+=n;if(i-start>1e6){cuts.push([start,i]);start=i}continue}}if(start>=0)break;i++;if(i>20000)break}
+  if(start>=0)cuts.push([start,Math.min(i,b.length)]);
+  else if(b.length<3e7)cuts.push([0,b.length]);else throw 0;
+  for(const [x,y] of cuts){const d=(await ctx.decodeAudioData(b.slice(x,y).buffer)).getChannelData(0);if(id!==job)return;
+   for(let k=0;k<d.length;k+=800){let m=0;for(let j=k;j<k+800&&j<d.length;j+=8)m=Math.max(m,Math.abs(d[j]));peaks.push(m)}draw()}
+  $('wmsg').textContent='Drag the wave for fine adjustment'}catch(e){if(id===job)$('wmsg').textContent='No waveform for this file. Dragging still works.'}}
+function draw(){if($('lp').hidden)return;const c=$('wave'),w=c.width=c.clientWidth,h=c.height=150,g=c.getContext('2d'),t=a.currentTime;
+ for(let x=0;x<w;x+=6){const s=t+(x-w/2)/80;if(s<0||s>dur())continue;const v=Math.max(3,(peaks[Math.floor(s*10)]||0)*h);g.fillStyle=x<w/2?'#8a63e8':'#555';g.fillRect(x,(h-v)/2,3,v)}
+ g.fillStyle='#fff';g.fillRect(w/2,0,1,h)}
+const seek=s=>{a.currentTime=Math.max(0,Math.min(dur()||0,s))};
+let drag=null;$('wave').onpointerdown=e=>{drag=[e.clientX,a.currentTime];e.target.setPointerCapture(e.pointerId)};
+$('wave').onpointermove=e=>{if(drag)seek(drag[1]-(e.clientX-drag[0])/80)};$('wave').onpointerup=$('wave').onpointercancel=()=>drag=null;
+$('gross').oninput=e=>seek(e.target.value/1000*dur());
+wrap.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>seek(a.currentTime+ +b.dataset.j));
+
+/* equalizer is built only when first used, so plain playback stays light */
+const HZ=[60,120,230,450,910,1800,3600,7000,10000,14000];let ac,nodes;
+$('eq').innerHTML=[['Low cut','hp',20,500,20],['High cut','lp',2000,20000,20000],['Hum notch','nt',0,240,0],...HZ.map(f=>[f<1000?f+' Hz':f/1000+' kHz','b'+f,-15,15,0]),['Volume','vol',0,3,1]]
+ .map(([n,k,min,max,v])=>`<label><span>${n}</span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${k==='vol'?.1:1}" value="${v}"><output></output></label>`).join('');
+const ctl=k=>$('eq').querySelector(`[data-k="${k}"]`);
+function graph(){if(ac)return ac.resume();ac=new AudioContext();
+ const f=(type,freq,q=1)=>{const n=ac.createBiquadFilter();n.type=type;n.frequency.value=freq;n.Q.value=q;return n};
+ nodes={hp:f('highpass',20,.7),lp:f('lowpass',20000,.7),nt:f('allpass',50,8),vol:ac.createGain()};HZ.forEach(h=>nodes['b'+h]=f('peaking',h,1.4));
+ [nodes.hp,nodes.nt,...HZ.map(h=>nodes['b'+h]),nodes.lp,nodes.vol,ac.destination].reduce((p,n)=>(p.connect(n),n),ac.createMediaElementSource(a))}
+function tune(){$('eq').querySelectorAll('input').forEach(i=>{const k=i.dataset.k,v=+i.value;i.nextElementSibling.value=k==='nt'&&!v?'off':v;if(!nodes)return;
+ if(k==='vol')nodes.vol.gain.value=v;else if(k[0]==='b')nodes[k].gain.value=v;else if(k==='nt'){nodes.nt.type=v?'notch':'allpass';nodes.nt.frequency.value=v||50}else nodes[k].frequency.value=v})}
+$('eq').oninput=()=>{graph();tune()};
+$('pre').onchange=e=>{const p={off:{},voice:{hp:100,lp:8000,b1800:3,b3600:4},fan:{hp:180,b60:-12,b120:-10,b230:-4},hiss:{lp:6000,b7000:-8,b10000:-12,b14000:-15}}[e.target.value];
+ $('eq').querySelectorAll('input').forEach(i=>i.value=p[i.dataset.k]??i.defaultValue);graph();tune()};
+tune();
+
+const rate=()=>{a.playbackRate=+$('spd').value;a.preservesPitch=$('kp').checked};
+$('spd').value=1;$('spd').onchange=$('kp').onchange=rate;
+let sleep;$('slp').onchange=e=>{clearTimeout(sleep);if(+e.target.value)sleep=setTimeout(()=>{a.pause();e.target.value=0},e.target.value*6e4)};
+const toggle=()=>{if(ac)ac.resume();a.paused?a.play():a.pause()};$('pp').onclick=$('pp2').onclick=toggle;
+a.onplay=a.onpause=()=>{$('pp').textContent=$('pp2').textContent=a.paused?'▶':'❚❚'};
+
+const key=()=>'lec:'+cur.id;
+const load=()=>{try{return JSON.parse(localStorage[key()])||{}}catch(e){return{}}};
+const keep=o=>{try{localStorage[key()]=JSON.stringify({...load(),...o})}catch(e){}};
+function flags(){$('flags').textContent='';(load().f||[]).forEach(t=>mk($('flags'),'⚑ '+hms(t),()=>seek(t)))}
+$('flag').onclick=()=>{keep({f:[...(load().f||[]),a.currentTime]});flags()};
+$('share').onclick=()=>{const f=new File([cur.blob],/\.\w+$/.test(cur.name)?cur.name:cur.name+'.aac',{type:cur.blob.type||'audio/aac'});
+ if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else $('wmsg').textContent='This browser cannot share files.'};
+let saved=0;
+a.ontimeupdate=()=>{$('lt').textContent=hms(a.currentTime);$('ld').textContent=hms(dur());$('gross').value=a.currentTime/dur()*1000||0;
+ if(cur&&Date.now()-saved>3000){saved=Date.now();keep({t:a.currentTime})}};
+(function tick(){if(!a.paused)draw();requestAnimationFrame(tick)})();a.onseeked=draw;
+
+function show(){$('lp').hidden=false;$('pill').hidden=true;if(!(history.state&&history.state.lec))history.pushState({...history.state,lec:1},'');draw()}
+function mini(){$('lp').hidden=true;$('pill').hidden=!cur}
+function open(f){if(!cur||cur.id!==f.id){if(url)URL.revokeObjectURL(url);cur=f;a.src=url=URL.createObjectURL(f.blob);rate();
+  $('lname').textContent=f.name;const t=load().t||0;a.onloadedmetadata=()=>{seek(t);draw()};flags();wave(f.blob);
+  if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:f.name})}
+ show();a.play().catch(()=>{})}
+function shut(){a.pause();cur=null;job++;a.removeAttribute('src');mini()}
+const down=()=>{if(history.state&&history.state.lec)history.back();else mini()};
+$('lmin').onclick=down;$('px').onclick=shut;
+addEventListener('popstate',()=>{if(!$('lp').hidden&&!(history.state&&history.state.lec))mini()});
+
+/* movable pill */
+const pill=$('pill');let p=null,moved=false;
+pill.onpointerdown=e=>{p=[e.clientX,e.clientY,pill.offsetLeft,pill.offsetTop];moved=false};
+addEventListener('pointermove',e=>{if(!p)return;const x=e.clientX-p[0],y=e.clientY-p[1];if(!moved&&Math.hypot(x,y)<8)return;moved=true;
+ pill.style.left=Math.max(0,Math.min(innerWidth-pill.offsetWidth,p[2]+x))+'px';pill.style.top=Math.max(0,Math.min(innerHeight-pill.offsetHeight,p[3]+y))+'px';pill.style.bottom='auto'});
+addEventListener('pointerup',()=>p=null);addEventListener('pointercancel',()=>p=null);
+$('disc').onclick=()=>{if(!moved)show()};
+
+['touchstart','touchend','click'].forEach(n=>wrap.addEventListener(n,e=>e.stopPropagation(),{passive:true}));
+window.lecturesPage=page;
+if(/^#\/(lectures|mine\/audio)/.test(location.hash))route();
+})();
+
 })();
 </script>
 <style>
@@ -2090,131 +2218,6 @@ body.nfull #fab:not(.open):has(:active),#sbar i:active,#sbar:has(i:active) b,#gs
 #pill #disc{border-radius:50%;background:repeating-radial-gradient(#0a8a5c 0 5px,#2c3e50 6px 12px)!important;border:3px solid #ccd!important}
 #lecwrap [hidden]{display:none!important}
 </style>
-<script>
-(()=>{
-/* OWNER: upload .aac files next to index.html, then list them here */
-const LECTURES=[/* {title:'Anatomy 1',file:'lectures/anatomy1.aac'}, */];
-const $=i=>document.getElementById(i);
-const page=own=>{
- paint((own?head('My audio',[['Home','#/'],['My files','#/mine'],['My audio']]):head('Lecture records',[['Home','#/'],['Lecture records']]))+
- `<section class="box" id="lecture">${own?'<div id="mine"></div><p><button type="button" id="addf">+ Add audio from phone</button><input type="file" id="pick" accept="audio/*,.aac" multiple hidden></p>':'<div id="shared"></div><p><a href="#/mine/audio">My own audio files ›</a></p>'}<p id="lmsg" aria-live="polite"></p></section>`);
- if(own){$('addf').onclick=()=>$('pick').click();$('pick').onchange=add}
- list().catch(()=>say('This browser cannot store files, so lectures cannot be saved.'))};
-const wrap=document.createElement('div');wrap.id='lecwrap';
-wrap.innerHTML=`<div id="lp" hidden><div>
-<div class="lr"><button id="lmin">⌄ Minimize</button><b id="lname" style="flex:1"></b></div>
-<div id="lt">00:00:00</div><div id="ld"></div>
-<canvas id="wave" aria-label="Drag for fine adjustment"></canvas><small id="wmsg">Drag the wave for fine adjustment</small>
-<div class="lr"><input id="gross" type="range" min="0" max="1000" value="0" aria-label="Whole lecture position"></div>
-<div class="lr"><button data-j="-30">−30s</button><button data-j="-5">−5s</button><button data-j="-1">−1s</button><button data-j="1">+1s</button><button data-j="5">+5s</button><button data-j="30">+30s</button></div>
-<div class="lr"><button id="flag">⚑ Flag</button><button id="pp" style="background:#f04e45;min-width:90px">▶</button><button id="share">Share</button></div>
-<div class="lr" id="flags"></div>
-<div class="lr">Speed <select id="spd">${[.5,.75,1,1.25,1.5,1.75,2,2.5,3].map(v=>`<option value="${v}">${v}×</option>`).join('')}</select>
-<label><input type="checkbox" id="kp" checked> Keep voice pitch</label>
-Sleep <select id="slp"><option value="0">Off</option><option value="10">10 min</option><option value="30">30 min</option><option value="60">60 min</option></select></div>
-<div class="lr">Equalizer <select id="pre"><option value="off">Flat</option><option value="voice">Clear speech</option><option value="fan">Reduce fan / traffic</option><option value="hiss">Reduce hiss</option></select></div>
-<div id="eq"></div></div></div>
-<div id="pill" hidden><button id="disc" aria-label="Open player"></button><button id="pp2" aria-label="Play or pause">▶</button><button id="px" aria-label="Stop and close">×</button></div>`;
-document.body.appendChild(wrap);
 
-const a=new Audio();let cur=null,peaks=[],job=0,url='';
-const db=new Promise((ok,no)=>{const q=indexedDB.open('pcx-lectures',1);q.onupgradeneeded=()=>q.result.createObjectStore('f',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
-const st=async(mode,fn)=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction('f',mode),r=fn(t.objectStore('f'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})};
-const say=t=>{if($('lmsg'))$('lmsg').textContent=t};
-const hms=s=>new Date(Math.max(0,s||0)*1000).toISOString().slice(11,19);
-const dur=()=>isFinite(a.duration)?a.duration:peaks.length/10;
-const mk=(box,label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;box.appendChild(b);return b};
-
-async function list(){
- const all=await st('readonly',s=>s.getAll());const sh=$('shared'),mine=$('mine');if(sh)sh.textContent='';if(mine)mine.textContent='';
- if(sh)LECTURES.forEach(l=>{const row=document.createElement('div');row.className='lr';const saved=all.find(x=>x.id===l.file);
-  mk(row,l.title+(saved?' · saved offline':''),async()=>{try{let f=saved;
-    if(!f){say('Downloading…');const res=await fetch(l.file);if(!res.ok)throw 0;f={id:l.file,name:l.title,blob:await res.blob(),shared:true};await st('readwrite',s=>s.put(f));say('');list()}
-    open(f)}catch(e){say('Could not get this lecture. Connect to the internet once and try again.')}});sh.appendChild(row)});
- if(sh&&!LECTURES.length)sh.textContent='No lectures uploaded yet.';
- if(mine)all.filter(x=>!x.shared).forEach(f=>{const row=document.createElement('div');row.className='lr';
-  mk(row,f.name+' · '+(f.blob.size/1048576).toFixed(1)+' MB',()=>open(f));
-  mk(row,'✎',async()=>{const n=prompt('New name',f.name);if(n){f.name=n;await st('readwrite',s=>s.put(f));list()}});
-  mk(row,'✕',async()=>{if(confirm('Delete '+f.name+' from this device?')){await st('readwrite',s=>s.delete(f.id));if(cur&&cur.id===f.id)shut();list()}});
-  mine.appendChild(row)});
-}
-const add=async e=>{try{for(const f of e.target.files)await st('readwrite',s=>s.put({id:'u'+Date.now()+f.name,name:f.name,blob:f}));say('Saved on this device.')}catch(x){say('Not saved. The phone may be out of storage.')}e.target.value='';list()};
-
-/* waveform: AAC is decoded in 1 MB pieces so long lectures fit in memory */
-async function wave(blob){const id=++job;peaks=[];$('wmsg').textContent='Drawing waveform…';
- try{const b=new Uint8Array(await blob.arrayBuffer()),ctx=new OfflineAudioContext(1,1,8000),cuts=[];
-  let i=0,start=-1;while(i+7<b.length){if(b[i]===255&&(b[i+1]&246)===240){const n=((b[i+3]&3)<<11)|(b[i+4]<<3)|(b[i+5]>>5);if(n>6){if(start<0)start=i;i+=n;if(i-start>1e6){cuts.push([start,i]);start=i}continue}}if(start>=0)break;i++;if(i>20000)break}
-  if(start>=0)cuts.push([start,Math.min(i,b.length)]);
-  else if(b.length<3e7)cuts.push([0,b.length]);else throw 0;
-  for(const [x,y] of cuts){const d=(await ctx.decodeAudioData(b.slice(x,y).buffer)).getChannelData(0);if(id!==job)return;
-   for(let k=0;k<d.length;k+=800){let m=0;for(let j=k;j<k+800&&j<d.length;j+=8)m=Math.max(m,Math.abs(d[j]));peaks.push(m)}draw()}
-  $('wmsg').textContent='Drag the wave for fine adjustment'}catch(e){if(id===job)$('wmsg').textContent='No waveform for this file. Dragging still works.'}}
-function draw(){if($('lp').hidden)return;const c=$('wave'),w=c.width=c.clientWidth,h=c.height=150,g=c.getContext('2d'),t=a.currentTime;
- for(let x=0;x<w;x+=6){const s=t+(x-w/2)/80;if(s<0||s>dur())continue;const v=Math.max(3,(peaks[Math.floor(s*10)]||0)*h);g.fillStyle=x<w/2?'#8a63e8':'#555';g.fillRect(x,(h-v)/2,3,v)}
- g.fillStyle='#fff';g.fillRect(w/2,0,1,h)}
-const seek=s=>{a.currentTime=Math.max(0,Math.min(dur()||0,s))};
-let drag=null;$('wave').onpointerdown=e=>{drag=[e.clientX,a.currentTime];e.target.setPointerCapture(e.pointerId)};
-$('wave').onpointermove=e=>{if(drag)seek(drag[1]-(e.clientX-drag[0])/80)};$('wave').onpointerup=$('wave').onpointercancel=()=>drag=null;
-$('gross').oninput=e=>seek(e.target.value/1000*dur());
-wrap.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>seek(a.currentTime+ +b.dataset.j));
-
-/* equalizer is built only when first used, so plain playback stays light */
-const HZ=[60,120,230,450,910,1800,3600,7000,10000,14000];let ac,nodes;
-$('eq').innerHTML=[['Low cut','hp',20,500,20],['High cut','lp',2000,20000,20000],['Hum notch','nt',0,240,0],...HZ.map(f=>[f<1000?f+' Hz':f/1000+' kHz','b'+f,-15,15,0]),['Volume','vol',0,3,1]]
- .map(([n,k,min,max,v])=>`<label><span>${n}</span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${k==='vol'?.1:1}" value="${v}"><output></output></label>`).join('');
-const ctl=k=>$('eq').querySelector(`[data-k="${k}"]`);
-function graph(){if(ac)return ac.resume();ac=new AudioContext();
- const f=(type,freq,q=1)=>{const n=ac.createBiquadFilter();n.type=type;n.frequency.value=freq;n.Q.value=q;return n};
- nodes={hp:f('highpass',20,.7),lp:f('lowpass',20000,.7),nt:f('allpass',50,8),vol:ac.createGain()};HZ.forEach(h=>nodes['b'+h]=f('peaking',h,1.4));
- [nodes.hp,nodes.nt,...HZ.map(h=>nodes['b'+h]),nodes.lp,nodes.vol,ac.destination].reduce((p,n)=>(p.connect(n),n),ac.createMediaElementSource(a))}
-function tune(){$('eq').querySelectorAll('input').forEach(i=>{const k=i.dataset.k,v=+i.value;i.nextElementSibling.value=k==='nt'&&!v?'off':v;if(!nodes)return;
- if(k==='vol')nodes.vol.gain.value=v;else if(k[0]==='b')nodes[k].gain.value=v;else if(k==='nt'){nodes.nt.type=v?'notch':'allpass';nodes.nt.frequency.value=v||50}else nodes[k].frequency.value=v})}
-$('eq').oninput=()=>{graph();tune()};
-$('pre').onchange=e=>{const p={off:{},voice:{hp:100,lp:8000,b1800:3,b3600:4},fan:{hp:180,b60:-12,b120:-10,b230:-4},hiss:{lp:6000,b7000:-8,b10000:-12,b14000:-15}}[e.target.value];
- $('eq').querySelectorAll('input').forEach(i=>i.value=p[i.dataset.k]??i.defaultValue);graph();tune()};
-tune();
-
-const rate=()=>{a.playbackRate=+$('spd').value;a.preservesPitch=$('kp').checked};
-$('spd').value=1;$('spd').onchange=$('kp').onchange=rate;
-let sleep;$('slp').onchange=e=>{clearTimeout(sleep);if(+e.target.value)sleep=setTimeout(()=>{a.pause();e.target.value=0},e.target.value*6e4)};
-const toggle=()=>{if(ac)ac.resume();a.paused?a.play():a.pause()};$('pp').onclick=$('pp2').onclick=toggle;
-a.onplay=a.onpause=()=>{$('pp').textContent=$('pp2').textContent=a.paused?'▶':'❚❚'};
-
-const key=()=>'lec:'+cur.id;
-const load=()=>{try{return JSON.parse(localStorage[key()])||{}}catch(e){return{}}};
-const keep=o=>{try{localStorage[key()]=JSON.stringify({...load(),...o})}catch(e){}};
-function flags(){$('flags').textContent='';(load().f||[]).forEach(t=>mk($('flags'),'⚑ '+hms(t),()=>seek(t)))}
-$('flag').onclick=()=>{keep({f:[...(load().f||[]),a.currentTime]});flags()};
-$('share').onclick=()=>{const f=new File([cur.blob],/\.\w+$/.test(cur.name)?cur.name:cur.name+'.aac',{type:cur.blob.type||'audio/aac'});
- if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else $('wmsg').textContent='This browser cannot share files.'};
-let saved=0;
-a.ontimeupdate=()=>{$('lt').textContent=hms(a.currentTime);$('ld').textContent=hms(dur());$('gross').value=a.currentTime/dur()*1000||0;
- if(cur&&Date.now()-saved>3000){saved=Date.now();keep({t:a.currentTime})}};
-(function tick(){if(!a.paused)draw();requestAnimationFrame(tick)})();a.onseeked=draw;
-
-function show(){$('lp').hidden=false;$('pill').hidden=true;if(!(history.state&&history.state.lec))history.pushState({...history.state,lec:1},'');draw()}
-function mini(){$('lp').hidden=true;$('pill').hidden=!cur}
-function open(f){if(!cur||cur.id!==f.id){if(url)URL.revokeObjectURL(url);cur=f;a.src=url=URL.createObjectURL(f.blob);rate();
-  $('lname').textContent=f.name;const t=load().t||0;a.onloadedmetadata=()=>{seek(t);draw()};flags();wave(f.blob);
-  if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:f.name})}
- show();a.play().catch(()=>{})}
-function shut(){a.pause();cur=null;job++;a.removeAttribute('src');mini()}
-const down=()=>{if(history.state&&history.state.lec)history.back();else mini()};
-$('lmin').onclick=down;$('px').onclick=shut;
-addEventListener('popstate',()=>{if(!$('lp').hidden&&!(history.state&&history.state.lec))mini()});
-
-/* movable pill */
-const pill=$('pill');let p=null,moved=false;
-pill.onpointerdown=e=>{p=[e.clientX,e.clientY,pill.offsetLeft,pill.offsetTop];moved=false};
-addEventListener('pointermove',e=>{if(!p)return;const x=e.clientX-p[0],y=e.clientY-p[1];if(!moved&&Math.hypot(x,y)<8)return;moved=true;
- pill.style.left=Math.max(0,Math.min(innerWidth-pill.offsetWidth,p[2]+x))+'px';pill.style.top=Math.max(0,Math.min(innerHeight-pill.offsetHeight,p[3]+y))+'px';pill.style.bottom='auto'});
-addEventListener('pointerup',()=>p=null);addEventListener('pointercancel',()=>p=null);
-$('disc').onclick=()=>{if(!moved)show()};
-
-['touchstart','touchend','click'].forEach(n=>wrap.addEventListener(n,e=>e.stopPropagation(),{passive:true}));
-window.lecturesPage=page;
-if(/^#\/(lectures|mine\/audio)/.test(location.hash))route();
-})();
-</script>
 </body>
 </html>
