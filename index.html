@@ -1679,10 +1679,9 @@ function notes(){
  s.querySelectorAll('[data-k]').forEach(a=>a.onclick=()=>{closeSheet();location.hash=a.dataset.k});
 }
 function askAI(){
- const s=sheet(`<b>Ask AI</b><textarea class="ctl" rows="9" placeholder="Select words on the page first, or type here">${esc(last)}</textarea><div class="row">${[['ChatGPT','https://chatgpt.com/?q='],['Claude','https://claude.ai/new?q='],['Perplexity','https://www.perplexity.ai/search?q='],['Gemini','https://gemini.google.com/app'],['Google','https://www.google.com/search?q=']].map(a=>`<button class="btn line" data-u="${a[1]}">${a[0]}</button>`).join('')}<button class="btn pri" data-share>Other apps</button><button class="btn line" data-whole>📄 Whole document</button></div><p class="count">Gemini: the text is copied, so paste it there.</p>`);
+ const s=sheet(`<b>Ask AI</b><textarea class="ctl" rows="9" placeholder="Select words on the page first, or type here">${esc(last)}</textarea><div class="row">${[['ChatGPT','https://chatgpt.com/?q='],['Claude','https://claude.ai/new?q='],['Perplexity','https://www.perplexity.ai/search?q='],['Gemini','https://gemini.google.com/app'],['Google','https://www.google.com/search?q=']].map(a=>`<button class="btn line" data-u="${a[1]}">${a[0]}</button>`).join('')}<button class="btn pri" data-share>Other apps</button></div><p class="count">Gemini: the text is copied, so paste it there.</p>`);
  const q=()=>'Explain for a medical student: '+s.querySelector('textarea').value.trim();
  s.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{const u=b.dataset.u,copy=!u.endsWith('=');if(copy&&navigator.clipboard)navigator.clipboard.writeText(q()).catch(()=>{});let t=q();if(!copy&&encodeURIComponent(t).length>6000){if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});while(encodeURIComponent(t).length>6000)t=t.slice(0,-100);toast('Long text copied: paste it to send all');setTimeout(()=>toast(''),3000)}window.open(copy?u:u+encodeURIComponent(t),'_blank','noopener')});
- const fd=frame_()&&frame_().contentDocument,wb=s.querySelector('[data-whole]');wb.hidden=!fd;wb.onclick=()=>wholeSheet(fd);
  s.querySelector('[data-share]').onclick=()=>{if(navigator.share)navigator.share({text:q()}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(q())};
 }
 
@@ -1700,71 +1699,26 @@ function bar(up){const n=$('.nbar');if(!n)return;clearTimeout(barT);n.classList.
 function search(q){
  let p=$('#gs');
  if(!p){p=document.createElement('div');p.id='gs';document.body.appendChild(p);
-  p.innerHTML='<div class="gsh"><input type="search" aria-label="Search Google" enterkeyhint="search"><a target="_blank" rel="noopener" aria-label="Open in Google">↗</a><button data-g="min" aria-label="Minimize">—</button><button data-g="x" aria-label="Close">✕</button></div><p></p><button class="gsp"></button>';
-  p.onclick=e=>{const g=e.target.dataset.g;if(g==='x'){closeFrame(p);p.remove()}else if(g==='min')minSearch(p);else if(e.target.className==='gsp'){p.classList.remove('min');googleFrame(p)}};
+  p.innerHTML='<div class="gsh"><input type="search" aria-label="Search Google" enterkeyhint="search"><a target="_blank" rel="noopener" aria-label="Open in Google">↗</a><button data-g="min" aria-label="Minimize">—</button><button data-g="x" aria-label="Close">✕</button></div><p></p><iframe title="Google results" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe><button class="gsp"></button>';
+  p.onclick=e=>{const g=e.target.dataset.g;if(g==='x')p.remove();else if(g==='min')p.classList.add('min');else if(e.target.className==='gsp')p.classList.remove('min')};
   p.querySelector('input').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){e.target.blur();search(e.target.value.trim())}};
  }
  p.classList.remove('min');
- q=q.slice(0,6001).replace(/\p{Surrogate}/gu,'');
- let sent=q.slice(0,6000);while(encodeURIComponent(sent).length>6000)sent=sent.slice(0,-100).replace(/\p{Surrogate}/gu,'');
+ let sent=q;while(encodeURIComponent(sent).length>6000)sent=sent.slice(0,-100);
  const long=q.split(/\s+/).length>32,u='https://www.google.com/search?q='+encodeURIComponent(sent)+(long?'&udm=50':'');
- p.querySelector('input').value=sent;p.querySelector('a').href=u;p.querySelector('.gsp').textContent='🔍 '+sent.slice(0,40);
- p.querySelector('p').textContent=navigator.onLine?(sent!==q?'Only the first part is searched. Use 📄 Whole document to copy everything.':'Blank or blocked? Tap ↗'):'You are offline. Connect to search.';
- p.dataset.u=navigator.onLine?u+'&igu=1':'about:blank';googleFrame(p);
+ if(sent!==q&&navigator.clipboard)navigator.clipboard.writeText(q).catch(()=>{});
+ p.querySelector('input').value=q;p.querySelector('a').href=u;p.querySelector('.gsp').textContent='🔍 '+q;
+ p.querySelector('p').textContent=navigator.onLine?(sent!==q?'Full text copied: paste it in the box below to send all of it.':'Blank or blocked? Tap ↗'):'You are offline. Connect to search.';
+ p.querySelector('iframe').src=navigator.onLine?u+'&igu=1':'about:blank';
 }
-/* Google adds its own history steps; one marker lets closing the panel rewind them all, so Back keeps working */
-let gsMark=0;
-function closeFrame(p){
- const f=p.querySelector('iframe');if(f)f.remove();
- if(gsMark&&history.state&&history.state.gs)history.go(-(history.length-gsMark+1));
- gsMark=0;
-}
-function googleFrame(p){
- const old=p.querySelector('iframe');if(old)old.remove();
- if(!(gsMark&&history.state&&history.state.gs)){history.pushState({nfull:1,gs:1},'');gsMark=history.length}
- const f=document.createElement('iframe');f.title='Google results';f.referrerPolicy='no-referrer';f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');f.src=p.dataset.u;
- p.insertBefore(f,p.querySelector('.gsp'));
-}
-function minSearch(p){p.classList.add('min');closeFrame(p)}
 function selectSearch(d){
  let timer;
  d.addEventListener('selectionchange',()=>{clearTimeout(timer);timer=setTimeout(()=>{
   const q=!isFull()||pen||picking?'':String(d.getSelection()).replace(/\s+/g,' ').trim();
   let btn=$('#gsb');
-  if(!btn){btn=document.createElement('button');btn.id='gsb';document.body.appendChild(btn);btn.onpointerdown=e=>e.preventDefault();btn.onclick=()=>{btn.hidden=true;const a=$('#gsa');if(a)a.hidden=true;search(btn.dataset.q)}}
+  if(!btn){btn=document.createElement('button');btn.id='gsb';document.body.appendChild(btn);btn.onpointerdown=e=>e.preventDefault();btn.onclick=()=>{btn.hidden=true;search(btn.dataset.q)}}
   btn.hidden=!q;btn.dataset.q=q;btn.textContent='🔍 Search “'+(q.length>28?q.slice(0,28)+'…':q)+'”';
-  let all=$('#gsa');
-  if(!all){all=document.createElement('button');all.id='gsa';document.body.appendChild(all);all.onpointerdown=e=>e.preventDefault();all.textContent='📄 Whole document'}
-  all.hidden=!q;all.onclick=()=>wholeSheet(d);
-  /* a very large selection is left to the Whole document tool */
-  if(q.length>6000){btn.hidden=true;btn.dataset.q=''}
  },250)});
-}
-/* copy or save the whole text in small pieces: nothing is highlighted, so the phone stays responsive */
-function parts(text,size){
- const out=[];
- while(text.length>size){let cut=text.lastIndexOf('\n',size);if(cut<size/2)cut=text.lastIndexOf(' ',size);if(cut<size/2)cut=size;
-  if(/[\uD800-\uDBFF]/.test(text[cut-1]))cut--;out.push(text.slice(0,cut));text=text.slice(cut)}
- if(text.trim())out.push(text);return out;
-}
-function wholeSheet(d){
- if(!d||!d.body)return;
- const sel=d.getSelection();if(sel)sel.removeAllRanges();
- $$('#gsb,#gsa').forEach(e=>e.hidden=true);const g=$('#gs');if(g)minSearch(g);
- const text=lectureText(d);
- if(!text){toast('No readable text here (scanned pages have none)');setTimeout(()=>toast(''),3500);return}
- const list=parts(text,5000),name=title();let n=0;
- const s=sheet(`<b>📄 Whole document</b><p class="count">${text.split(/\s+/).length} words</p>
- <div class="row"><button class="btn pri" data-w="copy"></button><button class="btn line" data-w="file">Send .txt file</button><button class="btn line" data-w="google">Open Google</button></div>
- <p class="count" role="status">${list.length>1?'Copy a part, paste it where you need it, then come back for the next one.':''} The .txt file holds everything at once.</p>`);
- const b=s.querySelector('[data-w=copy]'),say=t=>s.querySelector('[role=status]').textContent=t;
- const label=()=>b.textContent=list.length>1?`Copy part ${n+1} of ${list.length}`:'Copy all';label();
- b.onclick=()=>{if(!navigator.clipboard){say('Copy is not available. Use Send .txt file.');return}
-  navigator.clipboard.writeText(list[n]).then(()=>{say(list.length>1?`Part ${n+1} copied ✓`:'Copied ✓');n=(n+1)%list.length;label()},()=>say('Copy failed. Use Send .txt file.'))};
- s.querySelector('[data-w=google]').onclick=()=>window.open('https://www.google.com/search?udm=50','_blank','noopener');
- s.querySelector('[data-w=file]').onclick=async()=>{const file=new File([text],(name.replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'note')+'.txt',{type:'text/plain'});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
-  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();say(file.name+' saved.')};
 }
 /* view settings */
 const BG=['#ffffff','#bfe3c3','#f9dfbb','#d6c7a1','#c4c4c4','#000000'];
@@ -1906,9 +1860,9 @@ sbar.lastChild.onpointerup=sbar.lastChild.onpointercancel=()=>{sbDrag=false;side
 /* a tap outside a box closes or shrinks it */
 function outside(e){
  const t=e.target.closest?e.target:e.target.parentElement;
- if(t&&t.closest('#fab,#sheet,#gs,#penbar,#rtm,#gsb,#gsa,#sbar,#mf'))return;
+ if(t&&t.closest('#fab,#sheet,#gs,#penbar,#rtm,#gsb,#sbar,#mf'))return;
  closeSheet();
- const g=$('#gs');if(g)minSearch(g);
+ const g=$('#gs');if(g)g.classList.add('min');
  const p=$('#penbar');if(p)p.classList.add('mini');
 }
 document.addEventListener('pointerdown',outside);
@@ -1952,7 +1906,6 @@ function addQuiz(d){
  b.onclick=e=>{e.stopPropagation();quizSheet(d)};d.body.appendChild(b);
 }
 document.addEventListener('docready',()=>{const f=frame_();if(f)addQuiz(f.contentDocument)});
-let lastT;
 function hook(d){
  if(hooked.has(d))return;hooked.add(d);if(d!==document){setTimeout(()=>{if(d.body&&!d.body.dataset.doc)addQuiz(d)});selectSearch(d);d.addEventListener('pointerdown',outside,true);d.addEventListener('scroll',sideBar,{capture:true,passive:true});pinchZoom(d);setTimeout(applyView);
   d.addEventListener('click',e=>{if(!view.flip||!isFull()||pen||picking||e.target.closest('a')||String(d.getSelection()))return;const w=d.documentElement.clientWidth,h=d.documentElement.clientHeight,k=e.clientX<w*.2?-1:e.clientX>w*.8?1:0;if(k)d.scrollingElement.scrollBy({top:k*h*.9,behavior:'smooth'})})}
@@ -1962,7 +1915,7 @@ function hook(d){
  d.addEventListener('pointerdown',e=>{if(!(e.target.closest&&e.target.closest('#fab')))fab.classList.remove('open')},true);
  d.addEventListener('scroll',show,{capture:true,passive:true});
  d.addEventListener('touchmove',show,{passive:true});
- d.addEventListener('selectionchange',()=>{clearTimeout(lastT);lastT=setTimeout(()=>{const t=String(d.getSelection()).slice(0,6000).trim(),r=root();if(t&&r&&r.contains(d.getSelection().anchorNode)){last=t;show()}},250)});
+ d.addEventListener('selectionchange',()=>{const t=String(d.getSelection()).trim(),r=root();if(t&&r&&r.contains(d.getSelection().anchorNode)){last=t;show()}});
 }
 hook(document);
 /* notes open in a frame; wait for each one to load */
@@ -1974,7 +1927,7 @@ const observe=()=>watch.observe($('#main'),{childList:true,subtree:true});observ
 function setFull(on){
  document.body.classList.toggle('nfull',on);
  const b=$('#nfull');if(b)b.textContent=on?'Exit full screen':'Open full screen';
- bar(true);if(!on){$$('#gsb,#gsa').forEach(e=>e.remove());gsMark=0;const g=$('#gs');if(g)g.remove();clearTimeout(barT);picking=false;toast('');closeSheet();setPen(false);fab.classList.remove('open')}
+ bar(true);if(!on){const sb=$('#gsb');if(sb)sb.remove();const g=$('#gs');if(g)g.remove();clearTimeout(barT);picking=false;toast('');closeSheet();setPen(false);fab.classList.remove('open')}
  applyView();show();sbar.classList.remove('on');
  if(on){restoreButtons();const r=document.documentElement.requestFullscreen;if(r&&!document.fullscreenElement)r.call(document.documentElement).catch(()=>{})}
  else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
@@ -1985,9 +1938,7 @@ document.addEventListener('click',e=>{
  if(isFull())leaveFull();else{history.pushState({nfull:1},'');setFull(true)}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&isFull())leaveFull()});
-addEventListener('popstate',e=>{if(!isFull())return;
- if(e.state&&e.state.nfull){const g=$('#gs');if(g&&!e.state.gs&&!g.classList.contains('min')&&g.querySelector('iframe')){gsMark=0;g.remove()}return}
- setFull(false)});
+addEventListener('popstate',()=>{if(isFull())setFull(false)});
 addEventListener('hashchange',()=>{last='';setFull(false)});
 show();
 })();
@@ -2035,7 +1986,6 @@ body.nfull .layout>section.box .nbar.up{transform:translateY(-110%)}
 #mf{position:fixed;inset:0;z-index:90;overflow:auto;background:#0008;padding:calc(12px + env(safe-area-inset-top,0px)) 12px}
 #mf .box{max-width:520px;margin:auto;background:var(--card)}#mf .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}#mf .row>b,#mf .row>span{flex:1;overflow-wrap:anywhere}#mf textarea,#mf input.ctl{width:100%;box-sizing:border-box;margin-top:6px}
 #gsb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:74;max-width:80vw;white-space:nowrap;overflow:hidden;border:0;border-radius:999px;padding:12px 18px;background:#1a73e8;color:#fff;box-shadow:0 4px 14px #0006}#gsb[hidden]{display:none}
-#gsa{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(148px + env(safe-area-inset-bottom,0px));z-index:74;white-space:nowrap;border:0;border-radius:999px;padding:10px 16px;background:#000c;color:#fff;box-shadow:0 4px 14px #0006}#gsa[hidden]{display:none}
 body.nfull.pure .layout>section.box .nbar{display:none!important}
 #sheet .vrow{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #8883}
 #sheet .vrow input[type=checkbox]{width:24px;height:24px}
